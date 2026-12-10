@@ -91,10 +91,30 @@ export const UsersQueries = {
         return user;
     },
 
-    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean }): Promise<User | undefined> => {
-        const [user] = await sql<User[]>`
+    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean }, db = sql): Promise<User | undefined> => {
+        const [user] = await db<User[]>`
             UPDATE users SET ${sql(data)}, updated_at = CURRENT_TIMESTAMP
             WHERE id = ${id}
+            RETURNING id, email, full_name, role, is_active, created_at, updated_at
+        `;
+        return user;
+    },
+
+    /**
+     * Ends every way back into a deactivated account: signed-in sessions, and the unused invite and
+     * password-reset links that would otherwise let the person set a password and switch it back on.
+     */
+    revokeAccess: async (userId: number, db = sql): Promise<void> => {
+        await db`DELETE FROM refresh_tokens WHERE user_id = ${userId}`;
+        await db`DELETE FROM user_invitations WHERE user_id = ${userId} AND used_at IS NULL`;
+        await db`DELETE FROM password_reset_tokens WHERE user_id = ${userId} AND used_at IS NULL`;
+    },
+
+    /** Changes the password of an account that is still active. Never switches an account on. */
+    setPasswordIfActive: async (userId: number, passwordHash: string, db = sql): Promise<User | undefined> => {
+        const [user] = await db<User[]>`
+            UPDATE users SET password_hash = ${passwordHash}, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ${userId} AND is_active = true
             RETURNING id, email, full_name, role, is_active, created_at, updated_at
         `;
         return user;

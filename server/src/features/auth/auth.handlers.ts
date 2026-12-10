@@ -345,7 +345,9 @@ export const authHandlers = {
             updated = (await UsersQueries.update(Number(sub), { full_name: validated.data.full_name })) ?? updated;
         }
         if (newHash) {
-            updated = (await UsersQueries.activateWithPassword(Number(sub), newHash)) ?? updated;
+            const changed = await UsersQueries.setPasswordIfActive(Number(sub), newHash);
+            if (!changed) throw new UnauthorizedError('Account not found or inactive');
+            updated = changed;
         }
 
         return success(c, {
@@ -395,9 +397,11 @@ export const authHandlers = {
         const user = await UsersQueries.findById(resetToken.user_id);
         if (!user) throw new NotFoundError('User', resetToken.user_id);
 
+        // A reset changes the password only. It must never switch a deactivated account back on,
+        // even with a link sent before the account was deactivated.
         const password_hash = await password.hash(validated.data.password);
-        const updated = await UsersQueries.activateWithPassword(Number(user.id), password_hash);
-        if (!updated) throw new InternalServerError('Failed to reset password');
+        const updated = await UsersQueries.setPasswordIfActive(Number(user.id), password_hash);
+        if (!updated) throw new BadRequestError('Invalid or expired reset link');
 
         await authQueries.consumePasswordResetToken(resetToken.id);
         // Invalidate all existing sessions after password reset
