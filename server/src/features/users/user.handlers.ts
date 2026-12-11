@@ -13,6 +13,7 @@ import { enqueueEmail } from '@server/services/email-outbox';
 import { env } from '@server/config/env';
 import type { User, UserResponse } from 'shared/dist';
 import { auditFromContext } from '@server/lib/audit';
+import { sql } from '@server/lib/db';
 
 function toUserResponse(user: User): UserResponse {
     return {
@@ -96,7 +97,17 @@ export const userHandlers = {
         const existing = await UsersQueries.findById(id);
         if (!existing) throw new NotFoundError('User', id);
 
-        const updated = await UsersQueries.update(id, validated.data);
+        const updated = await sql.begin(async (tx) => {
+            // deactivated_at is what keeps self-service links (setup, invite) from switching the
+            // account back on; only staff setting is_active again clears it.
+            const activeChange = validated.data.is_active === undefined
+                ? {}
+                : { deactivated_at: validated.data.is_active ? null : new Date() };
+            const row = await UsersQueries.update(id, { ...validated.data, ...activeChange }, tx);
+            // Deactivating (or cancelling a pending invite) must also close every way back in.
+            if (row && validated.data.is_active === false) await UsersQueries.revokeAccess(id, tx);
+            return row;
+        });
         if (!updated) throw new InternalServerError('Failed to update user');
         await auditFromContext(c, {
             action: 'USER_UPDATED',

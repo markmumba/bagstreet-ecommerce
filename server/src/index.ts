@@ -57,6 +57,11 @@ app.get('/health/ready', healthHandlers.ready);
 
 app.use('/api/auth/login', authRateLimit);
 app.use('/api/auth/register', authRateLimit);
+// These send email or take a one-time token: per-IP limits stop inbox flooding and token guessing.
+app.use('/api/auth/forgot-password', authRateLimit);
+app.use('/api/auth/reset-password', authRateLimit);
+app.use('/api/auth/accept-invite', authRateLimit);
+app.use('/api/auth/verify-invite', authRateLimit);
 app.use('/api/orders', orderRateLimit);
 app.on('POST', '/api/orders', orderPlacementRateLimit);
 app.on('POST', '/api/gift-vouchers/purchase', orderPlacementRateLimit);

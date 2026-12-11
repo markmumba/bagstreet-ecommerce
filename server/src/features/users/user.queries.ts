@@ -91,10 +91,30 @@ export const UsersQueries = {
         return user;
     },
 
-    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean }): Promise<User | undefined> => {
-        const [user] = await sql<User[]>`
+    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean; deactivated_at?: Date | null }, db = sql): Promise<User | undefined> => {
+        const [user] = await db<User[]>`
             UPDATE users SET ${sql(data)}, updated_at = CURRENT_TIMESTAMP
             WHERE id = ${id}
+            RETURNING id, email, full_name, role, is_active, created_at, updated_at
+        `;
+        return user;
+    },
+
+    /**
+     * Ends every way back into a deactivated account: signed-in sessions, and the unused invite and
+     * password-reset links that would otherwise let the person set a password and switch it back on.
+     */
+    revokeAccess: async (userId: number, db = sql): Promise<void> => {
+        await db`DELETE FROM refresh_tokens WHERE user_id = ${userId}`;
+        await db`DELETE FROM user_invitations WHERE user_id = ${userId} AND used_at IS NULL`;
+        await db`DELETE FROM password_reset_tokens WHERE user_id = ${userId} AND used_at IS NULL`;
+    },
+
+    /** Changes the password of an account that is still active. Never switches an account on. */
+    setPasswordIfActive: async (userId: number, passwordHash: string, db = sql): Promise<User | undefined> => {
+        const [user] = await db<User[]>`
+            UPDATE users SET password_hash = ${passwordHash}, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ${userId} AND is_active = true
             RETURNING id, email, full_name, role, is_active, created_at, updated_at
         `;
         return user;
@@ -116,6 +136,18 @@ export const UsersQueries = {
         `;
     },
 
+    /** True when an unused invite / setup link was issued to this account within the last `seconds` (compared in the database's clock). */
+    recentInvitationIssued: async (userId: number, seconds: number): Promise<boolean> => {
+        const [row] = await sql<{ found: boolean }[]>`
+            SELECT EXISTS(
+                SELECT 1 FROM user_invitations
+                WHERE user_id = ${userId} AND used_at IS NULL
+                  AND created_at > CURRENT_TIMESTAMP - make_interval(secs => ${seconds})
+            ) AS found
+        `;
+        return Boolean(row?.found);
+    },
+
     findInvitationByTokenHash: async (hash: string): Promise<InvitationRow | undefined> => {
         const [row] = await sql<InvitationRow[]>`
             SELECT * FROM user_invitations
@@ -133,7 +165,7 @@ export const UsersQueries = {
     activateWithPassword: async (userId: number, passwordHash: string): Promise<User | undefined> => {
         const [user] = await sql<User[]>`
             UPDATE users SET password_hash = ${passwordHash}, is_active = true, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ${userId}
+            WHERE id = ${userId} AND deactivated_at IS NULL
             RETURNING id, email, full_name, role, is_active, created_at, updated_at
         `;
         return user;

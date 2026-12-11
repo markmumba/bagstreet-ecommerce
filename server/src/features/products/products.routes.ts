@@ -8,7 +8,7 @@ import type { AppEnv } from '@server/lib/hono';
 const productsRoutes = new Hono<AppEnv>();
 const requireAdmin = [requireAuth, requireRole(USER_ROLE.ADMIN)] as const;
 
-productsRoutes.get('/', productsHandlers.list);
+productsRoutes.get('/', ...requireAdmin, productsHandlers.list);
 productsRoutes.get('/view-counts', ...requireAdmin, productsHandlers.viewCounts);
 productsRoutes.get('/low-stock', ...requireAdmin, variantsHandlers.lowStock);
 productsRoutes.get('/on-sale', productsHandlers.onSale);

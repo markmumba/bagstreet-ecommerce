@@ -17,6 +17,8 @@ export interface User extends BaseType {
   password_hash: string; 
   role: UserRole;
   is_active: boolean;
+  /** Set when staff switch the account off (or it is erased); null for accounts still awaiting setup. */
+  deactivated_at?: Date | string | null;
 }
 
 export interface UserCreateRequest {
