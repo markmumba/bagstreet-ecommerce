@@ -91,7 +91,7 @@ export const UsersQueries = {
         return user;
     },
 
-    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean }, db = sql): Promise<User | undefined> => {
+    update: async (id: number, data: { full_name?: string; role?: string; is_active?: boolean; deactivated_at?: Date | null }, db = sql): Promise<User | undefined> => {
         const [user] = await db<User[]>`
             UPDATE users SET ${sql(data)}, updated_at = CURRENT_TIMESTAMP
             WHERE id = ${id}
@@ -153,7 +153,7 @@ export const UsersQueries = {
     activateWithPassword: async (userId: number, passwordHash: string): Promise<User | undefined> => {
         const [user] = await sql<User[]>`
             UPDATE users SET password_hash = ${passwordHash}, is_active = true, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ${userId}
+            WHERE id = ${userId} AND deactivated_at IS NULL
             RETURNING id, email, full_name, role, is_active, created_at, updated_at
         `;
         return user;

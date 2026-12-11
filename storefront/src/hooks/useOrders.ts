@@ -54,8 +54,8 @@ export function usePlaceOrder() {
   });
 }
 
-/** Identifies an order for payment actions: by id or public ref, proven by the checkout token or phone/email. */
-type OrderPaymentAccess = { order_id?: number; order_ref?: string; token?: string; phone?: string; email?: string };
+/** Identifies an order for payment actions: its public ref, proven by the checkout token (or being signed in as its owner). */
+type OrderPaymentAccess = { order_ref: string; token?: string; email?: string };
 
 /** Starts payment: M-Pesa sends the PIN prompt (to `pay_phone` if given). */
 export function useInitiatePayment() {

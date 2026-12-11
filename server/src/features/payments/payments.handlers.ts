@@ -1,9 +1,8 @@
 import type { AppContext } from '@server/lib/hono';
 import { paymentsQueries } from './payments.queries';
 import { ordersQueries } from '../orders/orders.queries';
-import { normalisePhone } from '../../lib/phone';
 import { success } from '@server/lib/response';
-import { BadRequestError, ForbiddenError, NotFoundError, TooManyRequestsError } from '@server/lib/errors';
+import { BadRequestError, NotFoundError, TooManyRequestsError } from '@server/lib/errors';
 import { ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, USER_ROLE } from "shared/dist";
 import { sql } from '../../lib/db';
 import { giftVoucherOrderOf } from '../gift-vouchers/voucher-sales';
@@ -19,31 +18,50 @@ import { MAX_PROMPTS_PER_ORDER, PROMPT_REUSE_MS, maskPhone, mpesaPhone, promptPh
 import { PAYSTACK, processPaystackTransaction, recordPaystackWebhook, sendPaystackPrompt } from './paystack-payments';
 import { isValidWebhookSignature } from '../../services/paystack-protocol';
 import { log } from '../../lib/log';
+import { failureLimiter } from '../../middleware/rate-limit.middleware';
+
+/** Wrong or unknown order references / tokens: enough for a customer's retries, not for probing orders. */
+const orderAccessFailures = failureLimiter({ scope: 'order-access', limit: 20, windowMs: 60 * 60 * 1000 });
+/** Prompts sent to a number other than the order's own: stops checkout being used to spam strangers' phones. */
+const otherPhonePrompts = failureLimiter({ scope: 'other-phone-prompts', limit: 5, windowMs: 60 * 60 * 1000 });
 
 function getOptionalAuthUser(c: AppContext): AuthUser | null {
     return getOptionalUser(c);
 }
 
-function canAccessOrder(authUser: AuthUser | null, order: any, phone?: string, email?: string, token?: string) {
+/**
+ * Who may see or pay an order: staff, the signed-in owner, or whoever holds the signed token issued
+ * at checkout. An order's phone or email is not proof: both are easy to know about someone else.
+ */
+function canAccessOrder(authUser: AuthUser | null, order: any, token?: string) {
     const isStaff = authUser?.role === USER_ROLE.ADMIN || authUser?.role === USER_ROLE.MANAGER;
     const isOwner = authUser && order.user_id != null && String(order.user_id) === authUser.sub;
-    // Signed token issued at checkout — lets a guest manage payment without re-entering phone/email.
     if (token && verifyOrderAccessToken(orderTokenRef(order), token)) return true;
-    const isOrderPhone = phone
-        ? normalisePhone(String(order.customer_phone ?? '')) === normalisePhone(phone)
-        : false;
-    const isOrderEmail = email
-        ? String(order.customer_email ?? '').toLowerCase() === email.toLowerCase()
-        : false;
-
-    return Boolean(isStaff || isOwner || isOrderPhone || isOrderEmail);
+    return Boolean(isStaff || isOwner);
 }
 
-/** Accepts the numeric id or the public reference (which is what the storefront sees in URLs). */
-async function findOrder(orderId?: number | string, orderRef?: string) {
-    if (orderRef) return await ordersQueries.findByReference(orderRef);
-    if (orderId != null && orderId !== '') return await ordersQueries.findByReference(String(orderId));
-    return undefined;
+/**
+ * The order behind a public reference (public id or order number). Plain numeric ids are refused:
+ * they count up, so accepting them would let anyone walk through every order.
+ */
+async function findOrder(orderRef?: string) {
+    const ref = orderRef?.trim();
+    if (!ref || /^\d+$/.test(ref)) return undefined;
+    return await ordersQueries.findByReference(ref);
+}
+
+/** Finds the order and checks access, counting failures so references and tokens can't be guessed. */
+async function findAccessibleOrder(c: AppContext, orderRef: string | undefined, token: string | undefined) {
+    if (await orderAccessFailures.blocked(c)) {
+        throw new TooManyRequestsError('Too many attempts. Please try again later.');
+    }
+    const order = await findOrder(orderRef);
+    if (!order || !canAccessOrder(getOptionalAuthUser(c), order, token)) {
+        await orderAccessFailures.record(c);
+        // Same answer either way: don't say whether the order exists.
+        throw new NotFoundError('Order', orderRef ?? 'unknown');
+    }
+    return order;
 }
 
 /** What the storefront needs to render the payment screen. */
@@ -66,6 +84,10 @@ function orderPaymentSummary(order: any) {
 async function initiatePrompt(c: AppContext, order: any, requestedPhone: string | undefined, requestEmail: string | undefined) {
     const phone = mpesaPhone(requestedPhone || order.customer_phone);
     if (!phone) throw new BadRequestError('Enter a Safaricom number M-Pesa can send the payment request to, e.g. 0712 345 678.');
+    const otherNumber = phone !== mpesaPhone(order.customer_phone);
+    if (otherNumber && await otherPhonePrompts.blocked(c)) {
+        throw new TooManyRequestsError('Too many payment requests to other numbers. Please try again later.');
+    }
 
     const latest = await paymentsQueries.findProviderTransactionByOrderId(Number(order.id));
     if (latest?.status === 'PENDING') {
@@ -96,6 +118,7 @@ async function initiatePrompt(c: AppContext, order: any, requestedPhone: string 
     let tx;
     try {
         tx = await sendPaystackPrompt(order, orderAmountDue(order), { phone, email });
+        if (otherNumber) await otherPhonePrompts.record(c);
     } catch (err) {
         log.error('paystack: M-Pesa prompt failed', { err, order_id: order.id });
         throw new BadRequestError("M-Pesa couldn't send the payment request right now. Please try again in a moment.");
@@ -111,21 +134,17 @@ async function initiatePrompt(c: AppContext, order: any, requestedPhone: string 
 export const paymentsHandlers = {
     /** Starts (or restarts) M-Pesa payment for an unpaid order. */
     initiatePayment: async (c: AppContext) => {
-        const authUser = getOptionalAuthUser(c);
-        const { order_id, order_ref, phone, email, token, pay_phone } = await c.req.json<{
-            order_id?: number | string;
+        const { order_ref, email, token, pay_phone } = await c.req.json<{
+            /** The order's public id or order number (never the numeric id). */
             order_ref?: string;
-            phone?: string;
             email?: string;
             token?: string;
             /** M-Pesa: send the prompt to this number instead of the order's phone. */
             pay_phone?: string;
         }>();
-        if (!order_id && !order_ref) throw new BadRequestError('order_id or order_ref is required');
+        if (!order_ref) throw new BadRequestError('order_ref is required');
 
-        const order = await findOrder(order_id, order_ref);
-        if (!order) throw new NotFoundError('Order', order_ref ?? order_id);
-        if (!canAccessOrder(authUser, order, phone, email, token)) throw new ForbiddenError();
+        const order = await findAccessibleOrder(c, order_ref, token);
         // Only an order still waiting for payment can be paid; anything else would charge twice.
         const view = customerView(orderStateOf(order as any));
         if (view.status === 'PAID') {
@@ -143,21 +162,16 @@ export const paymentsHandlers = {
 
     /**
      * Current payment state of an order, checked live with the provider when a payment was started.
-     * Guests prove ownership with the checkout token (or phone/email).
+     * Guests prove ownership with the checkout token.
      */
     paymentStatus: async (c: AppContext) => {
-        const authUser = getOptionalAuthUser(c);
-        const { order_id, order_ref, phone, email, token } = await c.req.json<{
-            order_id?: number | string;
+        const { order_ref, token } = await c.req.json<{
+            /** The order's public id or order number (never the numeric id). */
             order_ref?: string;
-            phone?: string;
-            email?: string;
             token?: string;
         }>();
 
-        const order = await findOrder(order_id, order_ref);
-        if (!order) throw new NotFoundError('Order', order_ref ?? order_id ?? 'unknown');
-        if (!canAccessOrder(authUser, order, phone, email, token)) throw new ForbiddenError();
+        const order = await findAccessibleOrder(c, order_ref, token);
 
         // The latest attempt, with any provider.
         const tx = await paymentsQueries.findProviderTransactionByOrderId(Number(order.id));

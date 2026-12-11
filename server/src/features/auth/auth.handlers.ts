@@ -23,6 +23,12 @@ const STOREFRONT_REFRESH_COOKIE = 'bagstreet_storefront_refresh_token';
 
 type AppScope = 'admin' | 'storefront' | 'unknown';
 
+/**
+ * Checked against when no account matches, so a login takes about as long either way and the
+ * response time doesn't reveal which emails have accounts.
+ */
+const DUMMY_PASSWORD_HASH = password.hash(randomBytes(32).toString('hex'));
+
 function hashToken(raw: string): string {
     return createHash('sha256').update(raw).digest('hex');
 }
@@ -117,13 +123,11 @@ export const authHandlers = {
             throw new ValidationError('Invalid credentials', validated.error.errors);
         }
 
+        // One answer for every failure (no account, wrong password, inactive account), and the
+        // password is always checked, so neither the message nor the timing says which it was.
         const user = await UsersQueries.findByEmail(validated.data.email);
-        if (!user) throw new UnauthorizedError('Invalid email or password');
-
-        if (!user.is_active) throw new UnauthorizedError('Account is not active');
-
-        const passwordValid = await password.verify(validated.data.password, user.password_hash);
-        if (!passwordValid) throw new UnauthorizedError('Invalid email or password');
+        const passwordValid = await password.verify(validated.data.password, user?.password_hash ?? await DUMMY_PASSWORD_HASH);
+        if (!user || !passwordValid || !user.is_active) throw new UnauthorizedError('Invalid email or password');
 
         const requestedApp = getRequestedApp(c);
         if (!roleAllowedForApp(user.role as string, requestedApp)) {
@@ -209,7 +213,8 @@ export const authHandlers = {
         const existing = await UsersQueries.findByEmail(email);
         const genericMessage = 'If this email can be registered, we will send an account setup link shortly';
 
-        if (existing && ((existing.role as string) !== USER_ROLE.CUSTOMER || existing.is_active)) {
+        // Only a customer who never finished setup gets a new link; a deactivated account stays off.
+        if (existing && ((existing.role as string) !== USER_ROLE.CUSTOMER || existing.is_active || existing.deactivated_at)) {
             return success(c, null, genericMessage, 202);
         }
 
@@ -275,8 +280,9 @@ export const authHandlers = {
         }
 
         const password_hash = await password.hash(validated.data.password);
+        // Refused for accounts staff deactivated, even with a link issued before that.
         const activated = await UsersQueries.activateWithPassword(Number(user.id), password_hash);
-        if (!activated) throw new InternalServerError('Failed to activate account');
+        if (!activated) throw new BadRequestError('Invalid or expired invite link');
 
         await UsersQueries.consumeInvitation(invitation.id);
 
@@ -348,6 +354,12 @@ export const authHandlers = {
             const changed = await UsersQueries.setPasswordIfActive(Number(sub), newHash);
             if (!changed) throw new UnauthorizedError('Account not found or inactive');
             updated = changed;
+            // A new password signs out every other session (someone may have had the old one).
+            // This session carries on with a fresh refresh token.
+            await authQueries.deleteAllUserRefreshTokens(Number(sub));
+            const rawRefreshToken = randomBytes(32).toString('hex');
+            await authQueries.saveRefreshToken(Number(sub), hashToken(rawRefreshToken), new Date(Date.now() + REFRESH_TOKEN_TTL * 1000));
+            setRefreshCookie(c, rawRefreshToken, changed.role as string);
         }
 
         return success(c, {

@@ -98,7 +98,12 @@ export const userHandlers = {
         if (!existing) throw new NotFoundError('User', id);
 
         const updated = await sql.begin(async (tx) => {
-            const row = await UsersQueries.update(id, validated.data, tx);
+            // deactivated_at is what keeps self-service links (setup, invite) from switching the
+            // account back on; only staff setting is_active again clears it.
+            const activeChange = validated.data.is_active === undefined
+                ? {}
+                : { deactivated_at: validated.data.is_active ? null : new Date() };
+            const row = await UsersQueries.update(id, { ...validated.data, ...activeChange }, tx);
             // Deactivating (or cancelling a pending invite) must also close every way back in.
             if (row && validated.data.is_active === false) await UsersQueries.revokeAccess(id, tx);
             return row;
