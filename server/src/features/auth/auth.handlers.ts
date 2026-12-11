@@ -17,6 +17,12 @@ import { USER_ROLE } from "shared/dist";
 const ACCESS_TOKEN_TTL = 15 * 60;          // 15 minutes in seconds
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 const CUSTOMER_SETUP_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+/**
+ * One reset or setup email per account per this long, whoever asks and from wherever: per-IP
+ * limits alone don't stop someone flooding one person's inbox from many addresses. Within the
+ * cooldown the previous link stays valid, and the response is the same as when an email is sent.
+ */
+const ACCOUNT_EMAIL_COOLDOWN_SECONDS = 5 * 60;
 const LEGACY_REFRESH_COOKIE = 'refresh_token';
 const ADMIN_REFRESH_COOKIE = 'bagstreet_admin_refresh_token';
 const STOREFRONT_REFRESH_COOKIE = 'bagstreet_storefront_refresh_token';
@@ -230,6 +236,9 @@ export const authHandlers = {
         }
 
         if (!user) throw new InternalServerError('Failed to create account setup');
+        if (existing && await UsersQueries.recentInvitationIssued(Number(user.id), ACCOUNT_EMAIL_COOLDOWN_SECONDS)) {
+            return success(c, null, genericMessage, 202);
+        }
 
         const rawToken = randomBytes(32).toString('hex');
         const tokenHash = hashToken(rawToken);
@@ -381,6 +390,9 @@ export const authHandlers = {
         const user = await UsersQueries.findByEmail(validated.data.email);
         // Always return 200 — don't reveal whether email exists
         if (!user || !user.is_active) {
+            return success(c, null, 'If that email is registered you will receive a reset link shortly');
+        }
+        if (await authQueries.recentPasswordResetIssued(Number(user.id), ACCOUNT_EMAIL_COOLDOWN_SECONDS)) {
             return success(c, null, 'If that email is registered you will receive a reset link shortly');
         }
 

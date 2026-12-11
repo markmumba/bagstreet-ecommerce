@@ -96,6 +96,18 @@ export const authQueries = {
         `;
     },
 
+    /** True when an unused reset link was issued to this account within the last `seconds` (compared in the database's clock). */
+    recentPasswordResetIssued: async (userId: number, seconds: number): Promise<boolean> => {
+        const [row] = await sql<{ found: boolean }[]>`
+            SELECT EXISTS(
+                SELECT 1 FROM password_reset_tokens
+                WHERE user_id = ${userId} AND used_at IS NULL
+                  AND created_at > CURRENT_TIMESTAMP - make_interval(secs => ${seconds})
+            ) AS found
+        `;
+        return Boolean(row?.found);
+    },
+
     findPasswordResetToken: async (tokenHash: string): Promise<PasswordResetToken | undefined> => {
         const [row] = await sql<PasswordResetToken[]>`
             SELECT * FROM password_reset_tokens

@@ -136,6 +136,18 @@ export const UsersQueries = {
         `;
     },
 
+    /** True when an unused invite / setup link was issued to this account within the last `seconds` (compared in the database's clock). */
+    recentInvitationIssued: async (userId: number, seconds: number): Promise<boolean> => {
+        const [row] = await sql<{ found: boolean }[]>`
+            SELECT EXISTS(
+                SELECT 1 FROM user_invitations
+                WHERE user_id = ${userId} AND used_at IS NULL
+                  AND created_at > CURRENT_TIMESTAMP - make_interval(secs => ${seconds})
+            ) AS found
+        `;
+        return Boolean(row?.found);
+    },
+
     findInvitationByTokenHash: async (hash: string): Promise<InvitationRow | undefined> => {
         const [row] = await sql<InvitationRow[]>`
             SELECT * FROM user_invitations
