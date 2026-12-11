@@ -235,7 +235,8 @@ The Caddyfile is built into the web image, so commit the change and tag a releas
 
 ### 2. Harden the server
 ```bash
-adduser deploy && usermod -aG sudo deploy        # then log in as deploy
+adduser deploy && usermod -aG sudo deploy
+rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy   # copy root's SSH key, or deploy can't log in; then log in as deploy
 sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
 sudo apt update && sudo apt install -y unattended-upgrades fail2ban
 ```
@@ -315,7 +316,7 @@ findtime  = 1d
 bantime   = 1w
 EOF
 
-sudo systemctl restart fail2ban
+sudo systemctl restart fail2ban && sleep 3   # the client errors if asked before the server is ready
 sudo fail2ban-client status ssh-trap
 ```
 

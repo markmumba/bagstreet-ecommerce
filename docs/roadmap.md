@@ -14,7 +14,7 @@ real customers; sections 2–4 can follow launch.
 ## 1. Launch (PRD phase 7)
 
 ### Engineering
-- [ ] Add the image-build workflow (`.github/workflows/images.yml`, untracked locally) using a token with the `workflow` scope
+- [x] Add the image-build workflow (`.github/workflows/images.yml`, untracked locally) using a token with the `workflow` scope
 - [ ] Choose the final media URL (custom CDN subdomain recommended) **before** uploading the real catalogue, since image URLs are stored per product ([deployment.md › CDN](deployment.md#cdn))
 - [ ] Provision the droplet and Postgres volume, the R2 bucket with its custom domain; domain, DNS and HTTPS through Caddy
 - [ ] Production `.env` from `deploy/.env.production.example` (`TRUST_PROXY_HOPS=1`, `STORAGE_*` for R2, Paystack live key); run `seed-admin` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`
