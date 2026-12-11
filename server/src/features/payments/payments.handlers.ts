@@ -3,7 +3,7 @@ import { paymentsQueries } from './payments.queries';
 import { ordersQueries } from '../orders/orders.queries';
 import { success } from '@server/lib/response';
 import { BadRequestError, NotFoundError, TooManyRequestsError } from '@server/lib/errors';
-import { ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, USER_ROLE } from "shared/dist";
+import { CHECKOUT_PAYMENT_STATUS, ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, USER_ROLE } from "shared/dist";
 import { sql } from '../../lib/db';
 import { giftVoucherOrderOf } from '../gift-vouchers/voucher-sales';
 import { env } from '../../config/env';
@@ -24,6 +24,7 @@ import { failureLimiter } from '../../middleware/rate-limit.middleware';
 const orderAccessFailures = failureLimiter({ scope: 'order-access', limit: 20, windowMs: 60 * 60 * 1000 });
 /** Prompts sent to a number other than the order's own: stops checkout being used to spam strangers' phones. */
 const otherPhonePrompts = failureLimiter({ scope: 'other-phone-prompts', limit: 5, windowMs: 60 * 60 * 1000 });
+import { PAYMENT_ATTEMPT_STATUS } from './attempt-status';
 
 function getOptionalAuthUser(c: AppContext): AuthUser | null {
     return getOptionalUser(c);
@@ -90,7 +91,7 @@ async function initiatePrompt(c: AppContext, order: any, requestedPhone: string 
     }
 
     const latest = await paymentsQueries.findProviderTransactionByOrderId(Number(order.id));
-    if (latest?.status === 'PENDING') {
+    if (latest?.status === PAYMENT_ATTEMPT_STATUS.PENDING) {
         const sameNumber = readJsonColumn<{ phone?: string }>(latest.raw_payload)?.phone === phone;
         if (sameNumber && latest.provider === PAYSTACK && Date.now() - new Date(latest.created_at).getTime() < PROMPT_REUSE_MS) {
             return success(c, {
@@ -147,13 +148,13 @@ export const paymentsHandlers = {
         const order = await findAccessibleOrder(c, order_ref, token);
         // Only an order still waiting for payment can be paid; anything else would charge twice.
         const view = customerView(orderStateOf(order as any));
-        if (view.status === 'PAID') {
+        if (view.status === CHECKOUT_PAYMENT_STATUS.PAID) {
             return success(c, { status: PAYMENT_STATUS.PAID, order_id: order.id }, 'Payment already confirmed');
         }
-        if (view.status === 'EXPIRED') {
+        if (view.status === CHECKOUT_PAYMENT_STATUS.EXPIRED) {
             throw new BadRequestError('This order has expired and its items were returned to the shop. Please place a new order.');
         }
-        if (view.status === 'REVIEW') {
+        if (view.status === CHECKOUT_PAYMENT_STATUS.REVIEW) {
             throw new BadRequestError('We have received a payment for this order and our team is checking it. Please don\'t pay again.');
         }
 
@@ -195,19 +196,19 @@ export const paymentsHandlers = {
         // Order state first: a cancelled order is never "paid" to the customer, even if money arrived late.
         const state = orderStateOf(order as any);
         // "We will refund you" only while money is actually still held.
-        const moneyHeld = state.status === 'CANCELLED'
+        const moneyHeld = state.status === ORDER_STATUS.CANCELLED
             ? summariseOrderPayments(order as any, await paymentsQueries.findLedgerByOrderId(Number(order.id))).net
             : undefined;
         const view = customerView(state, moneyHeld);
-        if (view.status === 'EXPIRED') {
-            return respond('EXPIRED', view.refundOwed
+        if (view.status === CHECKOUT_PAYMENT_STATUS.EXPIRED) {
+            return respond(CHECKOUT_PAYMENT_STATUS.EXPIRED, view.refundOwed
                 ? 'Your payment arrived after this order expired. We will refund you.'
-                : state.payment === 'UNPAID' || state.payment === 'FAILED'
+                : state.payment === PAYMENT_STATUS.UNPAID || state.payment === PAYMENT_STATUS.FAILED
                     ? 'This order expired before payment was received'
                     : 'This order was cancelled and your payment has been returned.');
         }
-        if (view.status === 'PAID') return respond(PAYMENT_STATUS.PAID, 'Payment confirmed');
-        if (view.status === 'REVIEW') return respond('REVIEW', 'We have received a payment and our team is checking it.');
+        if (view.status === CHECKOUT_PAYMENT_STATUS.PAID) return respond(PAYMENT_STATUS.PAID, 'Payment confirmed');
+        if (view.status === CHECKOUT_PAYMENT_STATUS.REVIEW) return respond(CHECKOUT_PAYMENT_STATUS.REVIEW, 'We have received a payment and our team is checking it.');
 
         if (!tx) return respond(ORDER_STATUS.PENDING, 'Payment has not been started');
         // An attempt from a retired provider (Pesapal, Daraja) can't be checked: the customer starts a new one.
@@ -226,7 +227,7 @@ export const paymentsHandlers = {
         const current = await ordersQueries.findById(Number(order.id));
         // The order still says FAILED from an earlier attempt, but the customer has asked for a
         // new prompt that hasn't ended yet: that one is what the screen should wait on.
-        const status = result.status === PAYMENT_STATUS.FAILED && !result.failure_reason && tx.status === 'PENDING'
+        const status = result.status === PAYMENT_STATUS.FAILED && !result.failure_reason && tx.status === PAYMENT_ATTEMPT_STATUS.PENDING
             ? ORDER_STATUS.PENDING
             : result.status;
         const message = {

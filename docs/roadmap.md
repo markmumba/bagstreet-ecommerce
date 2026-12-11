@@ -5,7 +5,7 @@ architecture review of 8 Oct 2026, [compliance-readiness.md](compliance-readines
 [deployment.md](deployment.md) and [checkout-known-issues.md](checkout-known-issues.md).
 Tick items here as they're done, so this stays the single place to look.
 
-**Where we are:** PRD phases 0–6b are built (catalogue, payments, promotions, emails, storefront,
+**Where we are:** live at bagstreetke.com since 11 Dec 2026, not yet announced; what was done and what is next is in [go-live-log.md](go-live-log.md). PRD phases 0–6b are built (catalogue, payments, promotions, emails, storefront,
 compliance controls). Phase 7, **launch**, is next. Everything in section 1 stands between the code and
 real customers; sections 2–4 can follow launch.
 
@@ -14,14 +14,15 @@ real customers; sections 2–4 can follow launch.
 ## 1. Launch (PRD phase 7)
 
 ### Engineering
-- [ ] Add the image-build workflow (`.github/workflows/images.yml`, untracked locally) using a token with the `workflow` scope
-- [ ] Choose the final media URL (custom CDN subdomain recommended) **before** uploading the real catalogue, since image URLs are stored per product ([deployment.md › CDN](deployment.md#cdn))
-- [ ] Provision the droplet and Postgres volume, the R2 bucket with its custom domain; domain, DNS and HTTPS through Caddy
-- [ ] Production `.env` from `deploy/.env.production.example` (`TRUST_PROXY_HOPS=1`, `STORAGE_*` for R2, Paystack live key); run `seed-admin` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`
-- [ ] Email: sender domain set up (SPF, DKIM, DMARC) and one real end-to-end delivery test
-- [ ] Paystack: live key, webhook URL registered, one full test-mode payment end to end (including the `PAYMENT_INIT_FAILED` alert), then test reconciliation, refund and dispute handling with Paystack
+- [x] Add the image-build workflow (`.github/workflows/images.yml`, untracked locally) using a token with the `workflow` scope
+- [x] Choose the final media URL (custom CDN subdomain recommended) **before** uploading the real catalogue, since image URLs are stored per product ([deployment.md › CDN](deployment.md#cdn))
+- [x] Provision the droplet and Postgres volume, the R2 bucket with its custom domain; domain, DNS and HTTPS through Caddy
+- [x] Production `.env` from `deploy/.env.production.example` (`TRUST_PROXY_HOPS=1`, `STORAGE_*` for R2, Paystack live key); run `seed-admin` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+- [x] Email: sender domain set up (SPF, DKIM, DMARC) and one real end-to-end delivery test
+- [ ] Paystack: live key, webhook URL registered, one full test-mode payment end to end (including the `PAYMENT_INIT_FAILED` alert), then test reconciliation, refund and dispute handling with Paystack. *Done: live key, webhook, test-mode and a live KES 1 payment. Left: refund (Paystack minimum is KES 5), reconciliation, disputes*
 - [ ] Staff MFA (compliance launch gate)
-- [ ] Encrypted offsite backups of the database and R2, a tested restore, written RPO/RTO
+- [ ] Encrypted offsite backups of the database and R2, a tested restore, written RPO/RTO. *Done: nightly database dumps to the private R2 bucket, alerting, restore tested. Left: R2 images, RPO/RTO*
+- [ ] Automatic deploys from GitHub (tag → build → deploy), so releases need no SSH login
 - [ ] Uptime and error monitoring ([deployment.md › Monitoring](deployment.md#monitoring))
 - [ ] Production smoke test: browse, checkout, pay, confirmation email, admin marks received, refund
 

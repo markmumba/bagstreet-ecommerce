@@ -1,0 +1,64 @@
+# Builds the production images on GitHub's runners and pushes them to GitHub Container Registry,
+# so the small droplet only has to pull them (building needs more RAM than it has).
+#
+# Runs when you push a release tag (git tag v1.2.0 && git push --tags), or by hand from the
+# Actions tab. Set a repository variable API_DOMAIN (Settings → Secrets and variables → Actions →
+# Variables), e.g. api.example.co.ke — it's baked into the storefront and admin bundles.
+name: Build images
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: bagstreet-api
+            dockerfile: deploy/Dockerfile.api
+          - name: bagstreet-web
+            dockerfile: deploy/Dockerfile.web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check API_DOMAIN is set
+        if: matrix.name == 'bagstreet-web' && vars.API_DOMAIN == ''
+        run: echo "Set the API_DOMAIN repository variable first" && exit 1
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags
+        id: tags
+        run: |
+          image="${REGISTRY,,}/${{ matrix.name }}"
+          tags="$image:sha-${GITHUB_SHA::7},$image:latest"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tags="$tags,$image:${GITHUB_REF_NAME}"; fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VITE_SERVER_URL=https://${{ vars.API_DOMAIN }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
