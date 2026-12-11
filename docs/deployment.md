@@ -436,15 +436,36 @@ $C exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE email_out
 
 The database is the irreplaceable part. Images are in R2, which stores data redundantly.
 
-Nightly Postgres dump, kept 14 days locally and copied to the private backups bucket:
+`deploy/backup.sh` runs nightly from cron. It dumps the database, checks the dump is readable, uploads it to the private `bagstreet-backups` bucket under `postgres/`, and deletes local dumps (nightly and pre-deploy) older than 14 days. It reads `BACKUP_*` and `STORAGE_ENDPOINT` from `.env.production`.
+
+It only ever *adds* files to the bucket. Old copies are removed by an R2 lifecycle rule, so a compromised or wiped server can't delete the offsite history.
+
+**One-time setup** (on the droplet, as `deploy`):
 ```bash
-# /etc/cron.d/bagstreet-backup  (runs as deploy; install s3cmd and configure it with the backups token,
-#  host <account-id>.r2.cloudflarestorage.com, region auto)
-15 2 * * * deploy cd ~/bagstreet && docker compose -f deploy/docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > /backups/bagstreet-$(date +\%F).dump && find /backups -name "*.dump" -mtime +14 -delete' && s3cmd sync --delete-removed /mnt/bagstreet/backups/ s3://bagstreet-backups/postgres/
+sudo apt install -y s3cmd
+~/bagstreet/deploy/backup.sh                 # first run by hand; prints "uploaded nightly-…"
+echo '15 2 * * * deploy /home/deploy/bagstreet/deploy/backup.sh >> /home/deploy/backup.log 2>&1' | sudo tee /etc/cron.d/bagstreet-backup
 ```
+- The droplet clock is UTC, so `15 2` is 05:15 in Nairobi, a quiet hour.
+- **R2 lifecycle rule:** bucket `bagstreet-backups` → Settings → Object lifecycle rules → add a rule for prefix `postgres/` that deletes objects 30 days after upload.
+- **Failure alerts (recommended):** create a free check on healthchecks.io (daily, 1 h grace) and put its ping URL in `BACKUP_HEALTHCHECK_URL`. The script pings it on start, success and failure, so you get an email when a backup fails *or silently stops running*.
+
+**Restore test.** Do one before launch, and once a quarter after that:
+```bash
+~/bagstreet/deploy/backup.sh restore-test
+```
+It downloads the newest dump from the bucket (proving the offsite copy works), restores it into a scratch database `restore_test`, prints row counts next to the live ones, then drops the scratch database. The live database is only read.
+
+**Real restore** (after data loss): stop the API, restore the chosen dump over the live database, start the API.
+```bash
+$C stop api web
+$C exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+$C exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error /backups/<file>.dump'
+$C up -d
+```
+For a dump that is only in the bucket, download it first with `s3cmd get` into `/mnt/bagstreet/backups/`.
 
 - **Droplet backups don't include attached volumes.** Also take a volume snapshot, for example weekly.
-- **Test a restore before launch, and once a quarter after that.** Restore into a scratch database with `pg_restore -d <scratch db> <dump>`.
 
 ---
 
