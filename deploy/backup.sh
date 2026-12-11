@@ -19,7 +19,10 @@ KEEP_LOCAL_DAYS=14
 
 # .env.production can't be sourced (EMAIL_FROM contains <…>), so read single values.
 env_value() {
-    grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//'
+    # Strip CR, surrounding spaces and one pair of quotes: a stray space after a value would
+    # otherwise end up inside the bucket name.
+    grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '\r' \
+        | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//'
 }
 
 BUCKET=$(env_value BACKUP_BUCKET)
@@ -122,9 +125,10 @@ restore_test() {
 case "${1:-backup}" in
     backup)
         ping_healthcheck /start
-        # Run in a subshell outside an `if`, so set -e still stops at the first failed step.
+        # Run in a subshell outside an `if`, so set -e can stop at the first failed step.
+        # The subshell would inherit set +e, so turn -e back on inside it.
         set +e
-        (backup)
+        (set -e; backup)
         status=$?
         set -e
         if [ "$status" -eq 0 ]; then
