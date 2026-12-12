@@ -109,10 +109,7 @@ Today a release means: merge, start the image build, wait, SSH in, run `deploy.s
   10 minutes. Check whether the disk alert covers the `/mnt/bagstreet` volume; if not, make
   `backup.sh` fail when that volume is over 85% full, so healthchecks.io alerts instead.
 
-**3. Replace the R2 tokens.** Their secrets appeared in screenshots during setup. Create new tokens,
-update `.env.production`, restart the API, run `backup.sh` once, then delete the old tokens.
-
-**4. Search and link previews (SEO).** Code fixes, best done before the real catalogue is uploaded:
+**3. Search and link previews (SEO).** Code fixes, best done before the real catalogue is uploaded:
 - **Sitemap:** `/sitemap.xml` currently returns the homepage. Serve a real one listing products,
   categories and policy pages, generated from the database, and point to it from `robots.txt`.
 - **Readable product URLs:** `/products/brown-leather-tote` instead of `/products/123`, with old
