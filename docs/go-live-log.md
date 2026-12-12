@@ -109,10 +109,24 @@ Today a release means: merge, start the image build, wait, SSH in, run `deploy.s
   10 minutes. Check whether the disk alert covers the `/mnt/bagstreet` volume; if not, make
   `backup.sh` fail when that volume is over 85% full, so healthchecks.io alerts instead.
 
-**3. Replace the R2 tokens.** Their secrets appeared in screenshots during setup. Create new tokens,
-update `.env.production`, restart the API, run `backup.sh` once, then delete the old tokens.
+**3. Search and link previews (SEO).** Code fixes, best done before the real catalogue is uploaded:
+- **Sitemap:** `/sitemap.xml` currently returns the homepage. Serve a real one listing products,
+  categories and policy pages, generated from the database, and point to it from `robots.txt`.
+- **Readable product URLs:** `/products/brown-leather-tote` instead of `/products/123`, with old
+  number links redirecting. Cheap now, harder once Google has indexed the number URLs.
+- **Link previews for WhatsApp, Facebook and Instagram:** page titles and images are set by JavaScript,
+  which those apps don't run, so every shared product shows the homepage title and no photo. Serve the
+  right title, description and product photo in the page itself for those crawlers.
+- **Keep private pages out of Google:** `noindex` on cart, checkout, account, order and password pages.
+- **Product feed for Google Merchant Center** (free listings in Google's Shopping tab): an endpoint
+  listing products with price, stock and photo.
+
+Owner, about an hour (free): Google Search Console (verify with a TXT record in Cloudflare, submit the
+sitemap), Google Business Profile (Maps and "handbags Nairobi" searches), Google Merchant Center once
+the feed exists.
 
 ### Before announcing the shop
+- Write own product descriptions (material, size, colour; not supplier text) and photo alt text.
 - Hero banner uploaded in admin; test product deactivated; unpaid test order cancelled.
 - Real catalogue: products, photos, prices and stock.
 - Policies: privacy, returns, delivery, terms. ODPC registration; KRA position with an accountant
