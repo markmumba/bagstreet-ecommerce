@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Check, Lock, Truck } from 'lucide-react';
 import { useProduct, useProductVariants } from '@/hooks/useProducts';
@@ -76,6 +76,15 @@ function ProductDetailPage() {
   const reviewPages = reviewsQuery.data?.pages;
   const reviewSummary = reviewPages?.[0]?.data?.summary;
   const reviews = useMemo(() => (reviewPages ?? []).flatMap((page) => page.data?.reviews ?? []), [reviewPages]);
+
+  // Old links by number (/products/12) move to the readable address, so each product has one URL.
+  const navigate = useNavigate();
+  const productSlug = product?.slug;
+  useEffect(() => {
+    if (productSlug && productId !== productSlug) {
+      navigate({ to: '/products/$productId', params: { productId: productSlug }, replace: true });
+    }
+  }, [productId, productSlug, navigate]);
 
   useEffect(() => {
     setSelectedImageIndex(0);

@@ -544,6 +544,31 @@ To revoke GitHub's access, delete that line from `authorized_keys`.
 
 **Write migrations that the running release can survive.** The old API keeps serving traffic while `migrate` runs, and during a rollback the old release runs against the new schema. So add columns and tables, and remove or rename them only in a later release. Keep each migration short: it runs with a 5 s lock timeout and a 60 s statement timeout.
 
+## Search engines and link previews
+The API builds these from the catalogue (`server/src/features/seo`), and Caddy serves them on the
+shop's domain:
+
+| URL on the shop | What it is |
+| --- | --- |
+| `/sitemap.xml` | Home, shop and policy pages, every category, and every active product with its photos. Linked from `robots.txt`. |
+| `/merchant-feed.xml` | Google Merchant Center feed: one item per active product with a photo, its price (sale price while a sale runs), stock and category. |
+| `/products/…`, `/shop/…`, `/` for link-preview bots | A small page with the product's title, description, price and photo, for WhatsApp, Facebook, X and similar apps that don't run JavaScript. Everyone else, search engines included, gets the normal app. |
+
+Both XML files are cached for 5 minutes, so a new product appears in them within 5 minutes.
+
+- **Private pages** (bag, checkout, account, orders, sign-in, password and email-preference pages)
+  send `X-Robots-Tag: noindex, nofollow`, and `robots.txt` keeps crawlers out of the bag, checkout,
+  account and order pages.
+- **One address per product:** links use the slug (`/products/brown-leather-tote`). An old
+  number link (`/products/12`) moves to the slug address. A product's slug is set when it is
+  created and doesn't change if it is renamed, so shared links keep working.
+- **Check a preview** after deploying:
+  `curl -A WhatsApp/2 https://<shop>/products/<slug>` shows what WhatsApp sees. Facebook's Sharing
+  Debugger re-fetches a page whose old preview is cached.
+- **Owner setup:** add the shop to Google Search Console (verify with a TXT record in Cloudflare)
+  and submit `https://<shop>/sitemap.xml`. In Merchant Center, add `https://<shop>/merchant-feed.xml`
+  as a scheduled daily fetch.
+
 ## Monitoring
 - **Uptime:** a DigitalOcean Uptime check on `https://api.example.co.ke/health/ready`, plus one on the storefront, with email or Slack alerts.
 - **Resources:** DigitalOcean monitoring alerts at disk > 80%, memory > 85% and CPU > 80% sustained.
