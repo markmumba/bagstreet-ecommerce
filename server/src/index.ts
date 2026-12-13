@@ -33,6 +33,7 @@ import storefrontRoutes from './features/storefront/storefront.routes';
 import recoveryRoutes from './features/cart-recovery/recovery.routes';
 import { startCartRecovery } from './services/cart-recovery';
 import complianceRoutes from './features/compliance/compliance.routes';
+import seoRoutes from './features/seo/seo.routes';
 import { log } from './lib/log';
 import { requestLog } from './middleware/request-log';
 
@@ -71,6 +72,7 @@ app.on('PUT', '/api/reviews/order/*', rateLimit({ scope: 'reviews', limit: 20, w
 app.post('/api/recommendations/events', rateLimit({ scope: 'rec-events', limit: 600, windowMs: 60 * 60 * 1000, message: 'Too many requests. Please try again later.' }));
 app.use('/api/payments/*', paymentRateLimit);
 app.use('/api/*', generalRateLimit);
+app.use('/seo/*', generalRateLimit);
 
 app.route('/api/auth', authRoutes);
 app.route('/api/dashboard', dashboardRoutes);
@@ -91,6 +93,8 @@ app.route('/api/recommendations', recommendationsRoutes);
 app.route('/api/settings', settingsRoutes);
 app.route('/api/audit-logs', auditRoutes);
 app.route('/api/compliance', complianceRoutes);
+// Sitemap, Merchant Center feed and link previews; Caddy serves them on the shop's domain.
+app.route('/seo', seoRoutes);
 
 app.onError(errorHandler);
 
