@@ -520,8 +520,9 @@ READY, and fails if it doesn't within two minutes.
    `ssh-keyscan -p <port> -t ed25519 <host>`. Check its fingerprint (`ssh-keygen -lf -` on that
    output) matches the one on the droplet (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
 4. **A `production` environment** (Settings → Environments) with secrets `DEPLOY_HOST`,
-   `DEPLOY_PORT`, `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY` (the private key file) and
-   `DEPLOY_KNOWN_HOSTS` (the keyscan line). Under "Deployment branches and tags", allow only `main`
+   `DEPLOY_PORT`, `DEPLOY_SSH_KEY` (the private key file) and `DEPLOY_KNOWN_HOSTS` (the keyscan
+   line), plus a *variable* `DEPLOY_USER` = `deploy`. Not a secret: Actions hides every copy of a
+   secret's value in the logs, which would turn every word "deploy" into `***`. Under "Deployment branches and tags", allow only `main`
    and tags `v*`. Add yourself as a required reviewer if every deploy should wait for a click.
 5. **First run:** `gh workflow run deploy.yml -f tag=<the tag that is live now>`. It should report
    `deployed` and a healthy `/health/ready`.

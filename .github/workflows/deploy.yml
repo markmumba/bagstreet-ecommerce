@@ -4,8 +4,9 @@
 #   gh workflow run deploy.yml -f tag=sha-abc1234
 #
 # The SSH key can only run deploy/remote-deploy.sh on the server (see docs/deployment.md#automatic-deploys).
-# Secrets live in the `production` environment: DEPLOY_HOST, DEPLOY_PORT, DEPLOY_USER,
-# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+# Secrets live in the `production` environment: DEPLOY_HOST, DEPLOY_PORT, DEPLOY_SSH_KEY,
+# DEPLOY_KNOWN_HOSTS. DEPLOY_USER is an environment *variable*: Actions masks every occurrence of a
+# secret's value in logs, and a secret "deploy" turned every "deploy" in the log into ***.
 name: Deploy
 
 on:
@@ -52,13 +53,13 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           for name in DEPLOY_HOST DEPLOY_PORT DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
             if [ -z "$(printenv "$name")" ]; then
-              echo "::error::Secret $name is missing from the production environment"
+              echo "::error::$name is missing from the production environment (DEPLOY_USER is a variable, the rest are secrets)"
               exit 1
             fi
           done
