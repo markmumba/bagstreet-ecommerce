@@ -1,0 +1,93 @@
+# Deploys an image tag to the droplet over SSH, then checks the shop is healthy.
+#
+# Runs after "Build images" finishes (see images.yml), or by hand to roll back:
+#   gh workflow run deploy.yml -f tag=sha-abc1234
+#
+# The SSH key can only run deploy/remote-deploy.sh on the server (see docs/deployment.md#automatic-deploys).
+# Secrets live in the `production` environment: DEPLOY_HOST, DEPLOY_PORT, DEPLOY_USER,
+# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Image tag to deploy. Empty means the commit being built (sha-<7 chars>).
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to deploy (sha-abc1234 or v1.2.0). An older tag rolls back.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Work out the tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-sha-${GITHUB_SHA::7}}"
+          if ! printf '%s' "$tag" | grep -Eqx 'sha-[0-9a-f]{7}|v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::'$tag' is not an image tag like sha-abc1234 or v1.2.0"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Deploying $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy over SSH
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_PORT DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "::error::Secret $name is missing from the production environment"
+              exit 1
+            fi
+          done
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server ignores everything but the tag: its key is pinned to remote-deploy.sh.
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$TAG"
+
+      - name: Check the shop is healthy
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+        run: |
+          url="https://$API_DOMAIN/health/ready"
+          for attempt in $(seq 1 12); do
+            if body=$(curl -fsS --max-time 10 "$url"); then
+              echo "$body"
+              echo "Healthy after deploy" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "not ready yet (attempt $attempt), retrying in 10 s"
+            sleep 10
+          done
+          echo "::error::$url did not report READY within 2 minutes of the deploy"
+          exit 1
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
