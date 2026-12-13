@@ -82,63 +82,56 @@ It is not announced yet: the catalogue, policies and the items under [Remaining]
 
 ---
 
+## 13 Dec
+
+- **Automatic deploys** (PR #32, #33). `gh workflow run images.yml --ref main`, or a `v*` tag, builds
+  the images and deploys them. GitHub's SSH key can only run `deploy/remote-deploy.sh`. The first run
+  deployed on its own and passed the health check. Rollback: `gh workflow run deploy.yml -f tag=<older>`.
+  See [deployment.md](deployment.md#deploying-updates).
+- **Search and link previews** (PR #34): `/sitemap.xml`, `/merchant-feed.xml`, product previews for
+  WhatsApp and Facebook, `noindex` on private pages, old number links moved to slug URLs. Checked on
+  the live site.
+- **Fresh start:** after a backup to R2, the 4 test orders and their payment records, both test
+  products, the category and both delivery areas were deleted. The admin account and hero banner stay.
+
+---
+
 ## Remaining
 
-### Tomorrow (12 Dec)
-
-**1. Automatic deploys, so nobody has to log in to release.**
-Today a release means: merge, start the image build, wait, SSH in, run `deploy.sh`. The plan:
-
-- One GitHub Actions workflow: on a version tag (`git tag v1.0.1 && git push --tags`) it builds the
-  images, then deploys them.
-- The deploy step connects over SSH with a **new key used only by GitHub**. On the server that key is
-  locked in `authorized_keys` with `command="…/deploy/deploy.sh"` plus `no-pty`, `no-port-forwarding`
-  and similar, so even if it leaked it could only run a deploy, never open a shell.
-- The host, port, key and the server's host fingerprint go in GitHub **secrets** in a `production`
-  environment. Optionally that environment requires the owner's approval before a deploy runs.
-- `deploy.sh` also runs `git pull`, so changes to the compose file, Caddyfile and scripts arrive with
-  the images.
-- Deploy a pinned tag (`sha-…`) rather than `latest`, so rolling back is "deploy the previous tag".
-- After deploying, the workflow checks `https://api.bagstreetke.com/health/ready` and fails loudly if
-  the shop isn't healthy.
-
-**2. Monitoring alerts.**
+### This evening
+**Monitoring alerts.**
 - UptimeRobot (or Better Stack): the storefront, admin and `/health/ready` every 5 minutes, alerting the
   shop's Gmail. It also warns before a certificate expires.
 - DigitalOcean alert policies: disk over 80%, memory over 90% for 10 minutes, CPU over 90% for
   10 minutes. Check whether the disk alert covers the `/mnt/bagstreet` volume; if not, make
   `backup.sh` fail when that volume is over 85% full, so healthchecks.io alerts instead.
 
-**3. Search and link previews (SEO).** Code fixes, best done before the real catalogue is uploaded:
-- **Sitemap:** `/sitemap.xml` currently returns the homepage. Serve a real one listing products,
-  categories and policy pages, generated from the database, and point to it from `robots.txt`.
-- **Readable product URLs:** `/products/brown-leather-tote` instead of `/products/123`, with old
-  number links redirecting. Cheap now, harder once Google has indexed the number URLs.
-- **Link previews for WhatsApp, Facebook and Instagram:** page titles and images are set by JavaScript,
-  which those apps don't run, so every shared product shows the homepage title and no photo. Serve the
-  right title, description and product photo in the page itself for those crawlers.
-- **Keep private pages out of Google:** `noindex` on cart, checkout, account, order and password pages.
-- **Product feed for Google Merchant Center** (free listings in Google's Shopping tab): an endpoint
-  listing products with price, stock and photo.
+### Owner, in the admin, before the first customer
+1. Delivery areas with prices (checkout needs at least one), then categories, then products with
+   stock and photos.
+2. Write your own product descriptions (material, size, colour; not supplier text) and photo alt text.
+3. One real order end to end on a cheap item of at least KES 5: M-Pesa prompt, payment confirmed,
+   customer and staff emails, marked delivered, then a refund recorded.
+4. Read the policy pages (delivery, returns, privacy, terms) so fees, windows and contacts are right.
 
-Owner, about an hour (free): Google Search Console (verify with a TXT record in Cloudflare, submit the
-sitemap), Google Business Profile (Maps and "handbags Nairobi" searches), Google Merchant Center once
-the feed exists.
+### Owner, on Google, once the real catalogue and photos are up (free, about an hour)
+- **Google Search Console:** add `bagstreetke.com` as a Domain property, verify with the TXT record
+  in Cloudflare DNS, then under Sitemaps submit `https://bagstreetke.com/sitemap.xml`.
+- **Google Merchant Center** (free listings in Google's Shopping tab): add
+  `https://bagstreetke.com/merchant-feed.xml` as a scheduled feed fetched daily. Fix anything its
+  diagnostics flag.
+- **Google Business Profile:** for Maps and searches like "handbags Nairobi".
 
 ### Before announcing the shop
-- Write own product descriptions (material, size, colour; not supplier text) and photo alt text.
-- Hero banner uploaded in admin; test product deactivated; unpaid test order cancelled.
-- Real catalogue: products, photos, prices and stock.
-- Policies: privacy, returns, delivery, terms. ODPC registration; KRA position with an accountant
-  (see [roadmap.md](roadmap.md)).
-- Staff accounts: strong unique passwords. Staff MFA is still to build (a launch gate).
-- Full smoke test on production, including a refund of at least KES 5.
+- ODPC registration; KRA position with an accountant (see [roadmap.md](roadmap.md)).
+- Only the owner has an admin account, with a strong unique password, until staff MFA is built
+  (a launch gate for adding staff).
 
 ### Later
 - Raise DMARC to `p=quarantine` after 2–3 weeks of clean sending.
-- Link preview image (`og:image`) so WhatsApp shows a picture when a product is shared.
 - Weekly snapshot of the `/mnt/bagstreet` volume (droplet backups don't include it).
 - Backups of the R2 product images, and a written recovery target (how much data can be lost, how fast
   the shop must be back).
+- Merchant feed: one item per colour/size (`item_group_id`) if Google asks for it.
 - Fix: with no email key configured, the outbox marks emails sent without sending them. Harmless now
   that Resend is set up, but they should stay queued instead.
