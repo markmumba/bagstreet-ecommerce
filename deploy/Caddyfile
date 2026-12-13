@@ -37,7 +37,38 @@
 	import security_headers
 	import csp
 	root * /srv/storefront
-	import spa
+
+	# Account, bag and checkout pages: never in search results.
+	@private path /cart /checkout /checkout/* /account /account/* /orders /orders/* /login /forgot-password /reset-password /setup-account /recover-bag /recover-bag/* /email-preferences /gift-vouchers/balance
+	header @private X-Robots-Tag "noindex, nofollow"
+
+	# Built by the API from the catalogue (server/src/features/seo).
+	handle /sitemap.xml {
+		rewrite * /seo/sitemap.xml
+		reverse_proxy api:3000
+	}
+	handle /merchant-feed.xml {
+		rewrite * /seo/merchant-feed.xml
+		reverse_proxy api:3000
+	}
+
+	# Link-preview bots (WhatsApp, Facebook, X, ...) don't run JavaScript, so they get a small page
+	# with the product's title, description and photo instead of the app. Search engines are not
+	# in this list: they render the app and see the same tags.
+	@preview_bot {
+		header_regexp User-Agent "(?i)(facebookexternalhit|facebot|whatsapp|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|pinterest|skypeuripreview|redditbot|snap url preview|viber|embedly|iframely)"
+		path / /shop /shop/* /products/* /gift-vouchers /delivery /returns /contact /privacy /terms
+	}
+	handle @preview_bot {
+		rewrite * /seo/preview
+		reverse_proxy api:3000 {
+			header_up X-Original-Path {http.request.orig_uri.path}
+		}
+	}
+
+	handle {
+		import spa
+	}
 }
 
 www.{$SHOP_DOMAIN} {

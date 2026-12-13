@@ -1,2 +1,10 @@
 User-agent: *
 Allow: /
+# Account, bag and checkout pages also send X-Robots-Tag: noindex (deploy/Caddyfile).
+Disallow: /checkout
+Disallow: /cart
+Disallow: /account
+Disallow: /orders
+Disallow: /recover-bag
+
+Sitemap: https://bagstreetke.com/sitemap.xml

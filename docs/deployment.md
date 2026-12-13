@@ -470,18 +470,64 @@ For a dump that is only in the bucket, download it first with `s3cmd get` into `
 ---
 
 ## Deploying updates
-1. **On your machine:** merge to `main`, then tag a release:
+Releases deploy themselves. Merge to `main`, then either:
+
+```bash
+gh workflow run images.yml --ref main          # deploys as sha-<commit>
+git tag v1.1.0 && git push --tags              # or a named release, deploys as v1.1.0
+```
+
+"Build images" builds both images, then calls "Deploy" (`.github/workflows/deploy.yml`). That job
+connects to the droplet over SSH and sends only the image tag. On the server, the key can run nothing
+but `deploy/remote-deploy.sh`, which:
+
+1. fast-forwards `~/bagstreet` to `origin/main` (compose file, Caddyfile, scripts, migrations),
+2. sets `IMAGE_TAG` in `.env.production`,
+3. runs `deploy/deploy.sh` (pull, back up, migrate, start; see [Migrations](#migrations)).
+
+If a step fails, `IMAGE_TAG` goes back to its old value and the run fails. The old release keeps
+serving unless the failure came after `up`. Finally the workflow waits for `/health/ready` to report
+READY, and fails if it doesn't within two minutes.
+
+- **Tag from `main`.** The server's checkout always follows `main`, so a tag on another branch would
+  run that branch's images against `main`'s compose file.
+- **Build without deploying:** `gh workflow run images.yml --ref main -f deploy=false`. Builds on
+  other branches never deploy.
+- **Rollback:** `gh workflow run deploy.yml -f tag=sha-abc1234` (or Actions → Deploy → Run workflow)
+  with the previous tag. The images go back; the checkout stays at `main`. Migrations only go forward.
+  Migrations written to the rule below keep working with the old release. If one doesn't, restore the
+  `pre-deploy-*.dump` written just before the deploy.
+- **Logs:** the repository is public, so its Actions logs are too. The server sends back only a
+  summary, or the last 40 lines when a deploy fails. Full logs are in `~/deploy-logs/` on the droplet
+  (kept 60 days).
+- **By hand,** if GitHub is down: `cd ~/bagstreet && git pull`, set `IMAGE_TAG` in `.env.production`,
+  then `deploy/deploy.sh`.
+
+### Automatic deploys: one-time setup
+1. **A key just for GitHub,** made on your machine, never reused for logging in:
    ```bash
-   git tag v1.1.0 && git push --tags
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f ~/.ssh/bagstreet_gha_deploy
    ```
-   GitHub Actions builds and pushes both images.
-2. **On the droplet:**
-   ```bash
-   cd ~/bagstreet && git pull                     # updates deploy/ files and migrations
-   sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=v1.1.0/' .env.production
-   deploy/deploy.sh   # pull, back up, migrate, then recreate containers whose image changed
+2. **Lock it to the deploy script on the droplet.** Add one line to `~/.ssh/authorized_keys` of the
+   `deploy` user: the public key, prefixed with the restrictions:
    ```
-- **Rollback:** set `IMAGE_TAG` back to the previous release, then run `deploy/deploy.sh`. Migrations only go forward. Migrations written to the rule below keep working with the old release. If one doesn't, restore the `pre-deploy-*.dump` written just before the deploy.
+   restrict,command="/home/deploy/bagstreet/deploy/remote-deploy.sh" ssh-ed25519 AAAA... github-actions-deploy
+   ```
+   `restrict` turns off shells, port, agent and X11 forwarding. `command=` runs the script whatever
+   the client asks for. Test it from your machine: `ssh -i ~/.ssh/bagstreet_gha_deploy -p <port>
+   deploy@<host> bash` must print `refused: ...` and close.
+3. **The droplet's host key,** so the runner refuses an impostor server:
+   `ssh-keyscan -p <port> -t ed25519 <host>`. Check its fingerprint (`ssh-keygen -lf -` on that
+   output) matches the one on the droplet (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
+4. **A `production` environment** (Settings → Environments) with secrets `DEPLOY_HOST`,
+   `DEPLOY_PORT`, `DEPLOY_SSH_KEY` (the private key file) and `DEPLOY_KNOWN_HOSTS` (the keyscan
+   line), plus a *variable* `DEPLOY_USER` = `deploy`. Not a secret: Actions hides every copy of a
+   secret's value in the logs, which would turn every word "deploy" into `***`. Under "Deployment branches and tags", allow only `main`
+   and tags `v*`. Add yourself as a required reviewer if every deploy should wait for a click.
+5. **First run:** `gh workflow run deploy.yml -f tag=<the tag that is live now>`. It should report
+   `deployed` and a healthy `/health/ready`.
+
+To revoke GitHub's access, delete that line from `authorized_keys`.
 
 ### Migrations
 `deploy/deploy.sh` runs three steps in order, and each waits for the one before it to succeed:
@@ -497,6 +543,31 @@ For a dump that is only in the bucket, download it first with `s3cmd get` into `
 **Each deploy writes two dumps,** one from `run` and one from `up`, because `up` runs both jobs again. Each takes seconds for a shop this size, and the second `migrate` finds nothing to do. After a droplet reboot, Docker restarts only the long-running containers, not these jobs.
 
 **Write migrations that the running release can survive.** The old API keeps serving traffic while `migrate` runs, and during a rollback the old release runs against the new schema. So add columns and tables, and remove or rename them only in a later release. Keep each migration short: it runs with a 5 s lock timeout and a 60 s statement timeout.
+
+## Search engines and link previews
+The API builds these from the catalogue (`server/src/features/seo`), and Caddy serves them on the
+shop's domain:
+
+| URL on the shop | What it is |
+| --- | --- |
+| `/sitemap.xml` | Home, shop and policy pages, every category, and every active product with its photos. Linked from `robots.txt`. |
+| `/merchant-feed.xml` | Google Merchant Center feed: one item per active product with a photo, its price (sale price while a sale runs), stock and category. |
+| `/products/…`, `/shop/…`, `/` for link-preview bots | A small page with the product's title, description, price and photo, for WhatsApp, Facebook, X and similar apps that don't run JavaScript. Everyone else, search engines included, gets the normal app. |
+
+Both XML files are cached for 5 minutes, so a new product appears in them within 5 minutes.
+
+- **Private pages** (bag, checkout, account, orders, sign-in, password and email-preference pages)
+  send `X-Robots-Tag: noindex, nofollow`, and `robots.txt` keeps crawlers out of the bag, checkout,
+  account and order pages.
+- **One address per product:** links use the slug (`/products/brown-leather-tote`). An old
+  number link (`/products/12`) moves to the slug address. A product's slug is set when it is
+  created and doesn't change if it is renamed, so shared links keep working.
+- **Check a preview** after deploying:
+  `curl -A WhatsApp/2 https://<shop>/products/<slug>` shows what WhatsApp sees. Facebook's Sharing
+  Debugger re-fetches a page whose old preview is cached.
+- **Owner setup:** add the shop to Google Search Console (verify with a TXT record in Cloudflare)
+  and submit `https://<shop>/sitemap.xml`. In Merchant Center, add `https://<shop>/merchant-feed.xml`
+  as a scheduled daily fetch.
 
 ## Monitoring
 - **Uptime:** a DigitalOcean Uptime check on `https://api.example.co.ke/health/ready`, plus one on the storefront, with email or Slack alerts.
