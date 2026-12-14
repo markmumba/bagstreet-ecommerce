@@ -133,7 +133,7 @@ export async function sendOrderConfirmationEmail(
     orderId: number,
     items: EmailOrderItem[],
     totalAmount: number,
-    shippingAddress: { full_name: string; address_line1: string; city: string; county?: string; state?: string },
+    shippingAddress: { full_name: string; address_line1: string; city: string; county?: string; state?: string; is_pickup?: boolean },
     confirmReceivedUrl: string,
     providedOrderRef?: string,
     totals: OrderEmailTotals = {},
@@ -144,7 +144,28 @@ export async function sendOrderConfirmationEmail(
     const totalNote = totals.shipping == null ? 'Includes delivery and any applied discounts.' : '';
 
     const shippingRegion = shippingAddress.county ?? shippingAddress.state;
-    const shippingCity = shippingAddress.city + (shippingRegion ? `, ${shippingRegion}` : '');
+    const pickup = shippingAddress.is_pickup === true;
+    // A store pick-up is collected, not delivered: its "address" is the pick-up point.
+    const wording = pickup
+        ? {
+            intro: "We've received your payment and we'll call or WhatsApp you when it's ready to collect.",
+            heading: 'Collect from',
+            place: "We'll let you know when it's ready.",
+            receivedHeading: "One last thing, once you've collected it.",
+            receivedText: 'Once you have your order, let us know you received it. Only confirm after you collect it.',
+            textIntro: "We'll call or WhatsApp you when it's ready to collect.",
+            textReceived: "Only after you've collected it, confirm you've received it:",
+        }
+        : {
+            intro: "We've received your payment and our team will be in touch to arrange delivery.",
+            heading: 'Delivering to',
+            place: shippingAddress.city + (shippingRegion ? `, ${shippingRegion}` : ''),
+            receivedHeading: 'One last thing, when it arrives.',
+            receivedText: 'Once you have your package, let us know it reached you safely. Only confirm after you receive it.',
+            textIntro: 'Our team will be in touch to arrange delivery.',
+            textReceived: "Only after your package arrives, confirm you've received it:",
+        };
+    const shippingCity = wording.place;
 
     if (!emailDeliveryConfigured()) {
         console.log(`[DEV] Order confirmation for ${name} <${to}> — Order ${orderRef}`);
@@ -154,7 +175,11 @@ export async function sendOrderConfirmationEmail(
 
     const html = await renderEmail('order-confirmation', {
         title: `Your BagStreet order ${orderRef} is confirmed`,
-        preheader: `Payment received for ${orderRef}. Your order summary and delivery details are inside.`,
+        preheader: `Payment received for ${orderRef}. Your order summary and ${pickup ? 'pick-up' : 'delivery'} details are inside.`,
+        introText: wording.intro,
+        shippingHeading: wording.heading,
+        receivedHeading: wording.receivedHeading,
+        receivedText: wording.receivedText,
         name,
         orderRef,
         totalNote,
@@ -168,7 +193,7 @@ export async function sendOrderConfirmationEmail(
         const variant = [item.variant_size, item.variant_color].filter(Boolean).join(' / ');
         return `${item.product_name}${variant ? ` (${variant})` : ''}\n${item.quantity} x ${formatEmailMoney(item.unit_price)} = ${formatEmailMoney(item.subtotal)}`;
     }).join('\n\n');
-    const text = `Hi ${name},\n\nPayment for order ${orderRef} is confirmed. Our team will be in touch to arrange delivery.\n\n${itemLines}\n\n${totalLines.map((line) => `${line.label}: ${line.amount.replace('&minus;', '-')}`).join('\n')}${totalNote ? `\n${totalNote}` : ''}\n\nDelivering to:\n${shippingAddress.full_name}\n${shippingAddress.address_line1}\n${shippingCity}\n\nOnly after your package arrives, confirm you've received it:\n${confirmReceivedUrl}`;
+    const text = `Hi ${name},\n\nPayment for order ${orderRef} is confirmed. ${wording.textIntro}\n\n${itemLines}\n\n${totalLines.map((line) => `${line.label}: ${line.amount.replace('&minus;', '-')}`).join('\n')}${totalNote ? `\n${totalNote}` : ''}\n\n${wording.heading}:\n${shippingAddress.full_name}\n${shippingAddress.address_line1}\n${shippingCity}\n\n${wording.textReceived}\n${confirmReceivedUrl}`;
     await send(to, `Your Bagstreet order ${orderRef} is confirmed`, html, text);
 }
 

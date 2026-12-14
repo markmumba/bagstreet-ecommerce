@@ -170,9 +170,17 @@ describe('buildQuote: discount, delivery and total', () => {
             delivery: { requestedId: 3, location: nairobi },
         });
         expect(quote.discount).toEqual({ code: 'WELCOME10', amount: 390 });
-        expect(quote.delivery).toEqual({ location_id: '3', name: 'Nairobi CBD', price: 300, cost: 300 });
+        expect(quote.delivery).toEqual({ location_id: '3', name: 'Nairobi CBD', price: 300, cost: 300, is_pickup: false });
         expect(quote.total).toBe(3900 - 390 + 300);
         expect(quote.problems).toEqual([]);
+    });
+
+    test('a store pick-up area is flagged on the delivery', () => {
+        const quote = buildCartQuote(bag, [row()], 0, NOW, {
+            delivery: { requestedId: 4, location: { id: 4, name: 'Store pick-up', price: '0.00', is_active: true, is_pickup: true } },
+        });
+        expect(quote.delivery).toEqual({ location_id: '4', name: 'Store pick-up', price: 0, cost: 0, is_pickup: true });
+        expect(quote.total).toBe(3900);
     });
 
     test('free delivery is judged before the discount, so the bag page promise holds', () => {

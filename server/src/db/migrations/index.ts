@@ -20,6 +20,7 @@ import { recommendationsMigration } from './019_recommendations';
 import { paystackReconciliationMigration } from './020_paystack_reconciliation';
 import { unwrapProviderFeeMetadataMigration } from './021_unwrap_provider_fee_metadata';
 import { userDeactivatedAtMigration } from './022_user_deactivated_at';
+import { shippingLocationPickupMigration } from './023_shipping_location_pickup';
 import type { Migration } from './types';
 
 export const migrations: Migration[] = [
@@ -45,4 +46,5 @@ export const migrations: Migration[] = [
     paystackReconciliationMigration,
     unwrapProviderFeeMetadataMigration,
     userDeactivatedAtMigration,
+    shippingLocationPickupMigration,
 ];

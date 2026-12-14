@@ -31,6 +31,10 @@ const customerOrder: EmailPreview = {
         shippingName: 'Amani Wanjiku',
         shippingAddress: 'Kenyatta Avenue, Apartment 4B',
         shippingCity: 'Nairobi, Kenya',
+        introText: "We've received your payment and our team will be in touch to arrange delivery.",
+        shippingHeading: 'Delivering to',
+        receivedHeading: 'One last thing, when it arrives.',
+        receivedText: 'Once you have your package, let us know it reached you safely. Only confirm after you receive it.',
         confirmReceivedUrl: 'https://example.com/orders/confirm-received?token=preview-only-not-a-real-token',
     },
     trustedHtml: {

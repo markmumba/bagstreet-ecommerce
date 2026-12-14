@@ -45,7 +45,7 @@ export type EmailJob =
         discountAmount?: number;
         discountCode?: string | null;
         paymentReference?: string | null;
-        shippingAddress: { full_name: string; address_line1: string; city: string; county?: string; state?: string };
+        shippingAddress: { full_name: string; address_line1: string; city: string; county?: string; state?: string; is_pickup?: boolean };
         confirmReceivedUrl: string;
     }
     | {

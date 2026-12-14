@@ -5,6 +5,7 @@ interface ShippingLocationRow {
     name: string;
     price: string;
     is_active: boolean;
+    is_pickup: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -29,22 +30,23 @@ export const shippingQueries = {
         return row;
     },
 
-    create: async (data: { name: string; price: number; is_active?: boolean }): Promise<ShippingLocationRow> => {
+    create: async (data: { name: string; price: number; is_active?: boolean; is_pickup?: boolean }): Promise<ShippingLocationRow> => {
         const [row] = await sql<ShippingLocationRow[]>`
-            INSERT INTO shipping_locations (name, price, is_active)
-            VALUES (${data.name}, ${data.price}, ${data.is_active ?? true})
+            INSERT INTO shipping_locations (name, price, is_active, is_pickup)
+            VALUES (${data.name}, ${data.price}, ${data.is_active ?? true}, ${data.is_pickup ?? false})
             RETURNING *
         `;
         return row!;
     },
 
-    update: async (id: number, data: { name?: string; price?: number; is_active?: boolean }): Promise<ShippingLocationRow | undefined> => {
+    update: async (id: number, data: { name?: string; price?: number; is_active?: boolean; is_pickup?: boolean }): Promise<ShippingLocationRow | undefined> => {
         const [row] = await sql<ShippingLocationRow[]>`
             UPDATE shipping_locations
             SET
                 name = COALESCE(${data.name ?? null}, name),
                 price = COALESCE(${data.price ?? null}, price),
-                is_active = COALESCE(${data.is_active ?? null}, is_active)
+                is_active = COALESCE(${data.is_active ?? null}, is_active),
+                is_pickup = COALESCE(${data.is_pickup ?? null}, is_pickup)
             WHERE id = ${id}
             RETURNING *
         `;

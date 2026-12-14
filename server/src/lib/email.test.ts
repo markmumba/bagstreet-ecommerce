@@ -82,6 +82,38 @@ describe('email senders', () => {
         expect(messages[0]!.text).toContain('Total: KES 7,900.00');
     });
 
+    test('a delivery order says "Delivering to" and asks to confirm when it arrives', async () => {
+        await sendOrderConfirmationEmail('customer@example.com', 'Amani', 8, [{
+            product_name: 'Tote', quantity: 1, unit_price: 4000, subtotal: 4000,
+        }], 4000, { full_name: 'Amani', address_line1: 'Kenyatta Ave', city: 'Nairobi', state: 'Nairobi' },
+        'https://example.com/confirm', 'BS-EXAMPLE');
+        const html = emailHtml();
+        expect(html).toContain('Delivering to');
+        expect(html).toContain('arrange delivery');
+        expect(html).toContain('Nairobi, Nairobi');
+        expect(html).not.toContain('Collect from');
+        expect(messages[0]!.text).toContain('Delivering to:\nAmani\nKenyatta Ave\nNairobi, Nairobi');
+    });
+
+    test('a store pick-up order says "Collect from" and never mentions delivery', async () => {
+        await sendOrderConfirmationEmail('customer@example.com', 'Amani', 8, [{
+            product_name: 'Tote', quantity: 1, unit_price: 4000, subtotal: 4000,
+        }], 4000, { full_name: 'Amani', address_line1: 'Store pick-up – Imenti House', city: '', state: '', is_pickup: true },
+        'https://example.com/confirm', 'BS-EXAMPLE');
+        const html = emailHtml();
+        expect(html).toContain('Collect from');
+        expect(html).toContain('Store pick-up – Imenti House');
+        expect(html).toContain('ready to collect');
+        expect(html).toContain('once you&#039;ve collected it');
+        expect(html).not.toContain('Delivering to');
+        expect(html).not.toContain('arrange delivery');
+        expect(html).not.toContain('when it arrives');
+        const text = messages[0]!.text;
+        expect(text).toContain('Collect from:\nAmani\nStore pick-up – Imenti House');
+        expect(text).not.toContain('Delivering to');
+        expect(text).not.toContain('package arrives');
+    });
+
     test('order confirmation breaks down the total and shows the receipt and product photo', async () => {
         await sendOrderConfirmationEmail('customer@example.com', 'Amani', 8, [{
             product_name: 'Tote', quantity: 1, unit_price: 4000, subtotal: 4000,

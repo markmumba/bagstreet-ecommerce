@@ -56,6 +56,7 @@ export interface QuoteLocation {
     name: string;
     price: string | number;
     is_active: boolean;
+    is_pickup?: boolean;
 }
 
 export interface QuoteInputs {
@@ -151,7 +152,10 @@ export function buildQuote(input: QuoteInputs): Quote {
             deliveryProblem = 'That delivery area is no longer available';
         } else {
             const price = roundMoney(Number(location.price));
-            delivery = { location_id: String(location.id), name: location.name, price, cost: qualifiesForFreeDelivery ? 0 : price };
+            delivery = {
+                location_id: String(location.id), name: location.name, price,
+                cost: qualifiesForFreeDelivery ? 0 : price, is_pickup: Boolean(location.is_pickup),
+            };
         }
     }
 

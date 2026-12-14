@@ -1,5 +1,5 @@
 import { ORDER_SORT_FIELDS, ordersQueries, type OrderDraft, type OrderSort } from './orders.queries';
-import { createOrderSchema, createWalkInSaleSchema, updateOrderStatusSchema, writeOffSchema } from './orders.schema';
+import { createOrderSchema, createWalkInSaleSchema, shippingAddressProblem, updateOrderStatusSchema, writeOffSchema } from './orders.schema';
 import { sql } from '../../lib/db';
 import { success, paginated } from '@server/lib/response';
 import {
@@ -507,6 +507,13 @@ export const ordersHandlers = {
         });
         await recordVoucherCodeResult(c, quote.voucher_problem);
         if (quote.problems.length > 0) throw new BadRequestError(quote.problems[0]!);
+        const isPickup = quote.delivery?.is_pickup ?? false;
+        const addressProblem = shippingAddressProblem(shippingAddress, isPickup);
+        if (addressProblem) throw new BadRequestError(addressProblem);
+        // A pick-up's "address" is the pick-up point, so staff, emails and receipts show where it's collected.
+        if (isPickup) {
+            Object.assign(shippingAddress, { address_line1: quote.delivery!.name, address_line2: undefined, city: '', state: '', is_pickup: true });
+        }
         const itemsWithPrice = orderItemsFromQuote(quote);
         const shippingCost = quote.delivery!.cost;
         const discountAmount = quote.discount?.amount ?? 0;

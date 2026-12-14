@@ -19,6 +19,7 @@ function toResponse(row: any): ShippingLocationResponse {
         name: row.name,
         price: parseFloat(row.price),
         is_active: row.is_active,
+        is_pickup: Boolean(row.is_pickup),
         created_at: row.created_at,
         updated_at: row.updated_at,
     };
@@ -77,6 +78,7 @@ export const shippingHandlers = {
                     name,
                     price: parseRequiredNumber(row.values.price, 'price'),
                     is_active: parseBoolean(row.values.is_active, true),
+                    is_pickup: parseBoolean(row.values.is_pickup, false),
                 };
 
                 const validated = createShippingLocationSchema.safeParse(data);
