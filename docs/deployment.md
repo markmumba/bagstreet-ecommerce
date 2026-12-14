@@ -575,11 +575,58 @@ Both XML files are cached for 5 minutes, so a new product appears in them within
   as a scheduled daily fetch.
 
 ## Monitoring
-- **Uptime:** a DigitalOcean Uptime check on `https://api.example.co.ke/health/ready`, plus one on the storefront, with email or Slack alerts.
-- **Resources:** DigitalOcean monitoring alerts at disk > 80%, memory > 85% and CPU > 80% sustained.
-- **Email:** alert if `/health/ready` reports `email_outbox.backlog_warning: true`.
+Four layers. Each alerts by email, so between them nothing breaks silently.
+
+| What | Watches | Alerts when |
+|---|---|---|
+| UptimeRobot (free) | the shop, admin and `/health/ready` from outside, every 5 minutes | a site is unreachable, or the API reports `NOT_READY` (503), e.g. the database is down |
+| UptimeRobot keyword monitor | `/health/ready` | `"backlog_warning":true`: an email failed, or emails have waited over 15 minutes to send |
+| DigitalOcean alert policies | the droplet's CPU, memory and root disk | CPU over 90% or memory over 90% for 10 minutes; disk over 80% |
+| `deploy/server-check.sh` → healthchecks.io | both disks (root and the data volume), and that the `web`, `api` and `postgres` containers are running | a disk is over 80% or a container is down; also when the server stops checking in (down, or cron broken) |
+
+The nightly backup reports to its own healthchecks.io check (see [Backups](#backups)).
+
+### UptimeRobot
+Create a free account at uptimerobot.com, then add the alert email(s) under *Integrations & Team* → *Alert contacts*. Add four monitors, each at a 5-minute interval:
+
+1. **HTTP(s)**, `https://bagstreetke.com`, named *Shop*.
+2. **HTTP(s)**, `https://admin.bagstreetke.com`, named *Admin*.
+3. **HTTP(s)**, `https://api.bagstreetke.com/health/ready`, named *API ready*. It returns 503 when not ready, which counts as down.
+4. **Keyword**, `https://api.bagstreetke.com/health/ready`, named *Email queue*. Keyword `"backlog_warning":true`, alert when the keyword **exists**.
+
+To test it, pause and resume a monitor, or point a copy at a path that 404s.
+
+### DigitalOcean alert policies
+The droplet runs the metrics agent (`systemctl is-active do-agent`). In the control panel go to *Monitoring* → *Create alert policy* and choose the droplet. Create three, each emailing the account owner:
+
+- CPU percent is above 90% for 10 minutes.
+- Memory utilization percent is above 90% for 10 minutes.
+- Disk utilization percent is above 80% for 5 minutes.
+
+The disk policy covers the root disk. The data volume is covered by the server check below.
+
+### Server check (disks and containers)
+`deploy/server-check.sh` runs every 10 minutes. It pings `MONITOR_HEALTHCHECK_URL` when all is well, and `<url>/fail` with the problems when a disk (root or `DATA_DIR`) is over 80% or a container isn't running. healthchecks.io emails on a failure *and* when the pings stop.
+
+One-time setup:
+
+1. On healthchecks.io, add a check named *bagstreet server* with period **10 minutes** and grace **20 minutes**. Copy its ping URL.
+2. On the server, add it to `.env.production` (the URL is private, so don't paste it anywhere else):
+   ```bash
+   nano ~/bagstreet/.env.production   # MONITOR_HEALTHCHECK_URL=https://hc-ping.com/...
+   ```
+3. Try it, then install the cron job:
+   ```bash
+   ~/bagstreet/deploy/server-check.sh --dry     # prints OK and disk use, pings nothing
+   ~/bagstreet/deploy/server-check.sh && echo pinged
+   echo '*/10 * * * * deploy /home/deploy/bagstreet/deploy/server-check.sh >> /home/deploy/server-check.log 2>&1' | sudo tee /etc/cron.d/bagstreet-server-check
+   ```
+The check in healthchecks.io should turn green within a minute of the manual run.
+
+### Also
 - **Logs:** see [Reading the logs](#reading-the-logs). Docker caps them at 5 × 10 MB per container, so they won't fill the disk.
 - **Money:** open Admin → Reconciliation weekly. Payments "held for review" and "refund owed" also notify staff in the admin.
+- **Certificates:** Caddy renews them automatically. If a renewal ever failed, the shop would show as down on UptimeRobot before customers noticed.
 
 ### Reading the logs
 In production the API writes one JSON object per line: `time`, `level` (`info`, `warn`, `error`), `msg`, and a `request_id` on everything logged while handling a request. Each request ends with one `"msg":"request"` line holding `method`, `path`, `status`, `duration_ms`, and `user_id` / `error_code` when there is one. Successful health checks are not logged. Unexpected errors log `"msg":"request failed"` with the full stack under `err`.
