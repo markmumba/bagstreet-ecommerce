@@ -1,18 +1,24 @@
 # Builds the production images on GitHub's runners and pushes them to GitHub Container Registry,
 # so the small droplet only has to pull them (building needs more RAM than it has).
 #
-# Runs when you push a release tag (git tag v1.2.0 && git push --tags), or by hand:
-#   gh workflow run images.yml --ref main              (build and deploy)
-#   gh workflow run images.yml --ref main -f deploy=false   (build only)
-# A tag, or a run on main, then deploys the new images with deploy.yml. Tag releases from main:
-# the server's checkout always follows main.
+# Runs, then deploys with deploy.yml:
+#   - on every merge (push) to main, unless the change only touches docs or Markdown files
+#   - on a release tag: git tag v1.2.0 && git push --tags (tag from main: the server's checkout
+#     always follows main)
+#   - by hand: gh workflow run images.yml --ref main   (add -f deploy=false to build only)
+# Pushes to other branches don't run it.
 # Set a repository variable API_DOMAIN (Settings → Secrets and variables → Actions →
 # Variables), e.g. api.example.co.ke — it's baked into the storefront and admin bundles.
 name: Build images
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    # Docs-only merges don't need new images. (Path filters don't apply to tag pushes.)
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       deploy:
@@ -23,6 +29,13 @@ on:
 permissions:
   contents: read
   packages: write
+
+# Builds for the same ref run one at a time, in order, so an older merge can never finish last and
+# deploy over a newer one. While one runs, GitHub keeps only the newest waiting run. Never cancel a
+# run in progress: its deploy could be half done.
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io/${{ github.repository_owner }}
@@ -74,7 +87,9 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && inputs.deploy)
+    # Every push that gets here is main or a v* tag; a manual run deploys only from main, and only
+    # unless -f deploy=false.
+    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.deploy)
     uses: ./.github/workflows/deploy.yml
     with:
       # A version tag deploys as v1.2.0; a run on main as sha-<7 chars>. Both name the same images.
