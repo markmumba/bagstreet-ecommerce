@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
+import { PRODUCT_PHOTO, shrinkImage } from '@/lib/shrink-image';
 
 type Product = ProductResponse;
 
@@ -173,15 +174,17 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
     }
 
     try {
+      // Phone photos are several MB; shrink them first so uploads finish on mobile data.
+      const uploads = await Promise.all(imageFiles.map((file) => shrinkImage(file, PRODUCT_PHOTO)));
       if (isEditing) {
-        if (imageFiles.length > 0) {
+        if (uploads.length > 0) {
           // Image selected: use multipart update.
           const formData = new FormData();
           formData.append('name', name.trim());
           formData.append('description', description.trim());
           formData.append('price', price);
           formData.append('is_active', String(isActive));
-          imageFiles.forEach((file) => formData.append('image_files', file));
+          uploads.forEach((file) => formData.append('image_files', file));
           await updateFormMutation.mutateAsync({ id: product.id, data: formData });
         } else {
           await updateMutation.mutateAsync({
@@ -197,7 +200,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
         formData.append('stock', '0');
         formData.append('category_id', categoryId);
         formData.append('is_active', String(isActive));
-        imageFiles.forEach((file) => formData.append('image_files', file));
+        uploads.forEach((file) => formData.append('image_files', file));
         await createMutation.mutateAsync(formData);
       }
 
