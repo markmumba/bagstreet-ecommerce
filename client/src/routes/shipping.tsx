@@ -36,18 +36,18 @@ function ShippingPage() {
     const [showForm, setShowForm] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [form, setForm] = useState({ name: '', price: '', is_active: true });
+    const [form, setForm] = useState({ name: '', price: '', is_active: true, is_pickup: false });
     const [formError, setFormError] = useState('');
 
     const resetForm = () => {
-        setForm({ name: '', price: '', is_active: true });
+        setForm({ name: '', price: '', is_active: true, is_pickup: false });
         setFormError('');
         setEditingId(null);
         setShowForm(false);
     };
 
     const startEdit = (loc: ShippingLocationResponse) => {
-        setForm({ name: loc.name, price: String(loc.price), is_active: loc.is_active });
+        setForm({ name: loc.name, price: String(loc.price), is_active: loc.is_active, is_pickup: loc.is_pickup });
         setEditingId(loc.id);
         setShowForm(true);
         setFormError('');
@@ -61,9 +61,9 @@ function ShippingPage() {
 
         try {
             if (editingId) {
-                await updateMutation.mutateAsync({ id: editingId, data: { name: form.name, price, is_active: form.is_active } });
+                await updateMutation.mutateAsync({ id: editingId, data: { name: form.name, price, is_active: form.is_active, is_pickup: form.is_pickup } });
             } else {
-                await createMutation.mutateAsync({ name: form.name, price, is_active: form.is_active });
+                await createMutation.mutateAsync({ name: form.name, price, is_active: form.is_active, is_pickup: form.is_pickup });
             }
             resetForm();
         } catch (err) {
@@ -154,6 +154,16 @@ function ShippingPage() {
                                     />
                                     Offer at checkout
                                 </label>
+                                <label htmlFor="shipping-pickup" className="flex items-center gap-2 text-sm cursor-pointer pb-2" title="Customers collect from the shop, so checkout doesn't ask for an address">
+                                    <input
+                                        id="shipping-pickup"
+                                        type="checkbox"
+                                        checked={form.is_pickup}
+                                        onChange={(e) => setForm((f) => ({ ...f, is_pickup: e.target.checked }))}
+                                        className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    />
+                                    Store pick-up (no address)
+                                </label>
                             </div>
                             <ErrorNotice className="col-span-full">{formError}</ErrorNotice>
                             <div className="col-span-full flex gap-2">
@@ -203,7 +213,10 @@ function ShippingPage() {
                             <tbody className="divide-y divide-border">
                                 {locations.map((loc) => (
                                     <tr key={loc.id} className="transition-colors hover:bg-[var(--color-bg-hover)]">
-                                        <td className="px-4 py-2.5 font-medium">{loc.name}</td>
+                                        <td className="px-4 py-2.5 font-medium">
+                                            {loc.name}
+                                            {loc.is_pickup && <Badge variant="neutral" className="ml-2 align-middle">pick-up</Badge>}
+                                        </td>
                                         <td className="px-4 py-2.5 text-right font-medium tabular-nums">{formatPrice(loc.price)}</td>
                                         <td className="px-4 py-2.5">
                                             <button
@@ -255,9 +268,9 @@ function ShippingPage() {
                 open={importOpen}
                 onOpenChange={setImportOpen}
                 title="Import shipping locations"
-                description="Upload delivery areas and flat-rate prices. Duplicate location names are skipped."
+                description="Upload delivery areas and flat-rate prices. Set is_pickup to true for collect-from-shop options. Duplicate location names are skipped."
                 templateFilename="bagstreet-shipping-locations-template.csv"
-                templateCsv={'name,price,is_active\nNairobi CBD,150,true\nWestlands,250,true\n'}
+                templateCsv={'name,price,is_active,is_pickup\nStore pick-up,0,true,true\nNairobi CBD,150,true,false\nWestlands,250,true,false\n'}
                 onImport={async (file) => {
                     return importMutation.mutateAsync(file);
                 }}

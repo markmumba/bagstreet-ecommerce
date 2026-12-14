@@ -7,6 +7,8 @@ export interface DeliveryArea {
   id: string | number;
   name: string;
   price: string | number;
+  /** Collected from the shop rather than delivered. */
+  is_pickup?: boolean;
 }
 
 const price = (area: DeliveryArea) => Number(area.price);

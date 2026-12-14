@@ -95,7 +95,7 @@ export interface CartQuoteResponse {
     /** Why the requested code can't be used. */
     discount_problem: string | null;
     /** The chosen delivery area; `cost` is 0 when free delivery applies. */
-    delivery: { location_id: string; name: string; price: number; cost: number } | null;
+    delivery: { location_id: string; name: string; price: number; cost: number; is_pickup: boolean } | null;
     /** subtotal − discount + delivery: exactly what the order will charge. */
     total: number;
     /** The gift voucher paying part or all of the total, when one was entered and can pay. */

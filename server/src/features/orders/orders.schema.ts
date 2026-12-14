@@ -4,18 +4,29 @@ import { ORDER_STATUS, WALK_IN_PAYMENT_METHOD, POLICY_VERSION } from 'shared/dis
 const shippingAddressSchema = z.object({
     full_name: z.string().trim().min(2).max(200),
     email: z.string().trim().email().optional(),
-    address_line1: z.string().trim().min(1).max(200),
+    // Street, city and county are checked once the delivery area is known (see
+    // `shippingAddressProblem`): a store pick-up needs none of them.
+    address_line1: z.string().trim().max(200).optional().default(''),
     address_line2: z.string().max(200).optional(),
-    city: z.string().trim().min(1).max(100),
-    state: z.string().trim().min(1).max(100).optional(),
-    county: z.string().trim().min(1).max(100).optional(),
+    city: z.string().trim().max(100).optional().default(''),
+    state: z.string().trim().max(100).optional(),
+    county: z.string().trim().max(100).optional(),
     postal_code: z.string().trim().max(20).optional().default(''),
     country: z.string().trim().min(2).max(100).optional().default('Kenya'),
     phone: z.string().trim().max(20).optional(),
-}).refine((address) => address.state || address.county, {
-    message: 'County is required',
-    path: ['county'],
 });
+
+/** Why a delivery address is incomplete, or null. Pick-ups are collected from the shop: no address. */
+export function shippingAddressProblem(
+    address: { address_line1?: string; city?: string; state?: string; county?: string },
+    isPickup: boolean,
+): string | null {
+    if (isPickup) return null;
+    if (!address.address_line1?.trim()) return 'Street address is required';
+    if (!address.city?.trim()) return 'Town / city is required';
+    if (!address.state?.trim() && !address.county?.trim()) return 'County is required';
+    return null;
+}
 
 export const createOrderSchema = z.object({
     policy_acceptance: z.object({ accepted: z.literal(true), version: z.literal(POLICY_VERSION) }),

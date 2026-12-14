@@ -102,7 +102,10 @@ export function DeliveryAreaPicker({
                     required
                     className="mt-1 h-4 w-4 shrink-0 accent-[var(--espresso)]"
                   />
-                  <span className="text-[15px] leading-6">{area.name}</span>
+                  <span className="text-[15px] leading-6">
+                    {area.name}
+                    {area.is_pickup && <span className="block text-[13px] text-foreground-muted">Collect from the shop · no delivery address needed</span>}
+                  </span>
                 </span>
                 <span className="shrink-0 pt-0.5 text-[14px] tabular-nums text-foreground-muted">
                   {price === 0 ? (

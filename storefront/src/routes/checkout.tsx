@@ -351,6 +351,8 @@ function CheckoutForm() {
 
   const locations: ShippingLocationResponse[] = (locationsRes?.data as ShippingLocationResponse[]) ?? [];
   const qualifiesForFreeDelivery = quote?.qualifies_for_free_delivery ?? false;
+  const selectedLocation = locations.find((loc) => String(loc.id) === shippingLocationId);
+  const isPickup = selectedLocation?.is_pickup ?? false;
   // While a new quote loads, the previous one is still shown; only trust it for the area it was for.
   const delivery = quote?.delivery && quote.delivery.location_id === shippingLocationId ? quote.delivery : null;
   const discount = appliedCode ? quote?.discount ?? null : null;
@@ -387,7 +389,17 @@ function CheckoutForm() {
     if (!shippingLocationId || cartNeedsReview || !termsAccepted) return;
 
     const { notes, county, ...addressFields } = form;
-    const address = {
+    // A pick-up is collected from the shop: no street address (the server records the pick-up point).
+    const address = isPickup ? {
+      full_name: addressFields.full_name,
+      email: addressFields.email,
+      address_line1: '',
+      city: '',
+      state: '',
+      postal_code: '',
+      country: 'Kenya',
+      phone: form.phone,
+    } : {
       ...addressFields,
       state: county.trim(),
       postal_code: '',
@@ -507,29 +519,49 @@ function CheckoutForm() {
               />
             </fieldset>
 
-            <div className="mt-8 grid gap-x-6 gap-y-7 sm:grid-cols-2">
-              <Field label="Street address" className="sm:col-span-2">
-                <input value={form.address_line1} onChange={(e) => set('address_line1', e.target.value)} required autoComplete="address-line1" placeholder="Building, street" className={inputClass} />
-              </Field>
-              <Field label="Apartment, suite (optional)" className="sm:col-span-2">
-                <input value={form.address_line2} onChange={(e) => set('address_line2', e.target.value)} autoComplete="address-line2" className={inputClass} />
-              </Field>
-              <Field label="Town / city">
-                <input value={form.city} onChange={(e) => set('city', e.target.value)} required autoComplete="address-level2" placeholder="Nairobi" className={inputClass} />
-              </Field>
-              <Field label="County">
-                <input value={form.county} onChange={(e) => set('county', e.target.value)} required autoComplete="address-level1" placeholder="Nairobi County" className={inputClass} />
-              </Field>
-              <Field label="Delivery notes (optional)" className="sm:col-span-2">
-                <textarea
-                  value={form.notes}
-                  onChange={(e) => set('notes', e.target.value)}
-                  rows={2}
-                  placeholder="Gate code, landmark, best time to call…"
-                  className={`${inputClass} resize-none`}
-                />
-              </Field>
-            </div>
+            {isPickup ? (
+              <div className="mt-8 space-y-7">
+                <div className="border-l-2 border-[var(--brass)] bg-[var(--surface)] px-4 py-3 text-[14px] leading-6">
+                  <p className="text-foreground">You'll collect this order from our shop, so there's no address to fill in.</p>
+                  <p className="mt-1 text-foreground-muted">We'll call or WhatsApp you when it's ready to collect.</p>
+                </div>
+                <div className="grid gap-x-6 gap-y-7">
+                  <Field label="Notes (optional)" className="sm:col-span-2">
+                    <textarea
+                      value={form.notes}
+                      onChange={(e) => set('notes', e.target.value)}
+                      rows={2}
+                      placeholder="Who is collecting, best time to call…"
+                      className={`${inputClass} resize-none`}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-8 grid gap-x-6 gap-y-7 sm:grid-cols-2">
+                <Field label="Street address" className="sm:col-span-2">
+                  <input value={form.address_line1} onChange={(e) => set('address_line1', e.target.value)} required autoComplete="address-line1" placeholder="Building, street" className={inputClass} />
+                </Field>
+                <Field label="Apartment, suite (optional)" className="sm:col-span-2">
+                  <input value={form.address_line2} onChange={(e) => set('address_line2', e.target.value)} autoComplete="address-line2" className={inputClass} />
+                </Field>
+                <Field label="Town / city">
+                  <input value={form.city} onChange={(e) => set('city', e.target.value)} required autoComplete="address-level2" placeholder="Nairobi" className={inputClass} />
+                </Field>
+                <Field label="County">
+                  <input value={form.county} onChange={(e) => set('county', e.target.value)} required autoComplete="address-level1" placeholder="Nairobi County" className={inputClass} />
+                </Field>
+                <Field label="Delivery notes (optional)" className="sm:col-span-2">
+                  <textarea
+                    value={form.notes}
+                    onChange={(e) => set('notes', e.target.value)}
+                    rows={2}
+                    placeholder="Gate code, landmark, best time to call…"
+                    className={`${inputClass} resize-none`}
+                  />
+                </Field>
+              </div>
+            )}
           </FormSection>
 
           <FormSection number={3} title="Payment">
@@ -663,7 +695,7 @@ function CheckoutForm() {
                 </div>
               )}
               <div className="flex justify-between gap-6">
-                <dt className="text-foreground-muted">Delivery</dt>
+                <dt className="text-foreground-muted">{isPickup ? 'Pick-up' : 'Delivery'}</dt>
                 <dd className="text-right tabular-nums">
                   {!shippingLocationId ? <span className="text-foreground-muted">Select an area</span>
                     : !delivery ? <span className="text-foreground-muted">…</span>

@@ -51,7 +51,7 @@ export async function quoteOrder(request: QuoteRequest, options: { mode?: QuoteI
     let delivery: QuoteInputs['delivery'];
     if (request.shipping_location_id != null) {
         const [location] = await db<QuoteLocation[]>`
-            SELECT id, name, price, is_active FROM shipping_locations WHERE id = ${request.shipping_location_id}
+            SELECT id, name, price, is_active, is_pickup FROM shipping_locations WHERE id = ${request.shipping_location_id}
         `;
         delivery = { requestedId: request.shipping_location_id, location: location ? { ...location, id: Number(location.id) } : undefined };
     }
