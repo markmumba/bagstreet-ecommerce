@@ -258,8 +258,10 @@ export const giftVouchersQueries = {
                 COUNT(*) FILTER (WHERE ${STATUS_SQL.voided})::int AS voided
             FROM gift_vouchers v
         `) as Record<string, string | number>[];
+        // The kinds are bound parameters, so they take no quotes. Quoted, they became literal text
+        // and Postgres couldn't type the unused parameters (a 500 on the gift voucher page).
         const [spent] = await sql<{ redeemed: string }[]>`
-            SELECT COALESCE(SUM(CASE kind WHEN '${GIFT_VOUCHER_MOVEMENT.REDEEMED}' THEN amount WHEN '${GIFT_VOUCHER_MOVEMENT.RETURNED}' THEN -amount ELSE 0 END), 0) AS redeemed
+            SELECT COALESCE(SUM(CASE kind WHEN ${GIFT_VOUCHER_MOVEMENT.REDEEMED} THEN amount WHEN ${GIFT_VOUCHER_MOVEMENT.RETURNED} THEN -amount ELSE 0 END), 0) AS redeemed
             FROM gift_voucher_movements
         `;
         const n = (key: string) => roundMoney(Number(row?.[key] ?? 0));

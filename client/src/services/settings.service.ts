@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import { BANNER_PHOTO, shrinkImage } from '@/lib/shrink-image';
 import type { StorefrontHero } from 'shared';
 
 export interface OrderHandoverSettings {
@@ -27,12 +28,12 @@ export const settingsService = {
   getStorefrontHero: () =>
     apiClient.get<StorefrontHero>('/api/settings/storefront-hero'),
 
-  updateStorefrontHero: (data: StorefrontHeroUpdate) => {
+  updateStorefrontHero: async (data: StorefrontHeroUpdate) => {
     const form = new FormData();
     form.append('eyebrow', data.eyebrow);
     form.append('title', data.title);
     form.append('subtitle', data.subtitle);
-    if (data.image) form.append('image', data.image);
+    if (data.image) form.append('image', await shrinkImage(data.image, BANNER_PHOTO));
     if (data.removeImage) form.append('remove_image', 'true');
     return apiClient.putForm<StorefrontHero>('/api/settings/storefront-hero', form);
   },

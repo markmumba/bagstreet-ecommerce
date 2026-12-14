@@ -64,6 +64,10 @@ function expireAuth() {
   }
 }
 
+// Plain requests give up after 10 s. Uploads carry photos over mobile data, where a few MB can
+// take a minute; the server and Caddy limit their size, so a long wait is safe.
+const UPLOAD_TIMEOUT_MS = 120_000;
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -164,6 +168,18 @@ class ApiClient {
           return this.client(originalRequest);
         }
 
+        // No response at all: the request timed out or the connection dropped (common on mobile data).
+        if (!error.response) {
+          const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+          return Promise.reject({
+            message: timedOut
+              ? 'The request took too long. Check your connection and try again.'
+              : 'Could not reach the server. Check your connection and try again.',
+            status: 0,
+            code: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+          } satisfies ApiError);
+        }
+
         const apiError: ApiError = {
           message: error.response?.data?.message || 'An unexpected error occurred',
           status: error.response?.status || 500,
@@ -206,6 +222,7 @@ class ApiClient {
   async postFormWithMessage<T>(url: string, data: FormData): Promise<{ data: T; message: string }> {
     const response = await this.client.post<ApiResponse<T>>(url, data, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: UPLOAD_TIMEOUT_MS,
     });
     return { data: this.unwrap(response), message: response.data.message };
   }
@@ -217,6 +234,7 @@ class ApiClient {
   async putForm<T>(url: string, data: FormData): Promise<T> {
     return this.unwrap(await this.client.put<ApiResponse<T>>(url, data, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: UPLOAD_TIMEOUT_MS,
     }));
   }
 
