@@ -470,11 +470,12 @@ For a dump that is only in the bucket, download it first with `s3cmd get` into `
 ---
 
 ## Deploying updates
-Releases deploy themselves. Merge to `main`, then either:
+Releases deploy themselves. **Merging to `main` deploys it**, as sha-<commit>, unless the merge only
+changes docs or Markdown files. You can also deploy by hand or with a named release:
 
 ```bash
-gh workflow run images.yml --ref main          # deploys as sha-<commit>
-git tag v1.1.0 && git push --tags              # or a named release, deploys as v1.1.0
+gh workflow run images.yml --ref main          # rebuild and deploy main
+git tag v1.1.0 && git push --tags              # a named release, deploys as v1.1.0
 ```
 
 "Build images" builds both images, then calls "Deploy" (`.github/workflows/deploy.yml`). That job
@@ -491,8 +492,12 @@ READY, and fails if it doesn't within two minutes.
 
 - **Tag from `main`.** The server's checkout always follows `main`, so a tag on another branch would
   run that branch's images against `main`'s compose file.
-- **Build without deploying:** `gh workflow run images.yml --ref main -f deploy=false`. Builds on
-  other branches never deploy.
+- **Build without deploying:** `gh workflow run images.yml --ref main -f deploy=false`. Pushes to
+  other branches don't build or deploy.
+- **Merges close together** build and deploy one at a time, in order. If several queue up behind a
+  running build, GitHub keeps only the newest, so the latest merge is what ends up live.
+- **A pause before release:** add yourself as a required reviewer on the `production` environment.
+  Merges then build straight away, and the deploy waits for your approval in the Actions tab.
 - **Rollback:** `gh workflow run deploy.yml -f tag=sha-abc1234` (or Actions → Deploy → Run workflow)
   with the previous tag. The images go back; the checkout stays at `main`. Migrations only go forward.
   Migrations written to the rule below keep working with the old release. If one doesn't, restore the
