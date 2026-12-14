@@ -2,8 +2,8 @@ import { z } from "zod";
 
 export const createProductSchema = z.object({
     category_id: z.coerce.number().int().positive('Category is required'),
-    name: z.string().min(1,"Name is required").max(200,'Name to long'),
-    description: z.string().max(500,'Description to long').optional().nullable(),
+    name: z.string().min(1,"Name is required").max(200,'Name must be 200 characters or fewer'),
+    description: z.string().max(1000,'Description must be 1000 characters or fewer').optional().nullable(),
     price: z.coerce.number().min(0,'Price must be greater than 0'),
     stock: z.coerce.number().min(0,'Stock cannot be negative').optional().nullable(),
     image_file: z.instanceof(File).optional(),
@@ -11,8 +11,8 @@ export const createProductSchema = z.object({
 });
 
 export const updateProductSchema = z.object({
-    name: z.string().min(1,"Name is required").max(200,'Name to long').optional(),
-    description: z.string().max(500,'Description to long').optional(),
+    name: z.string().min(1,"Name is required").max(200,'Name must be 200 characters or fewer').optional(),
+    description: z.string().max(1000,'Description must be 1000 characters or fewer').optional(),
     price: z.number().min(0,'Price must be greater than 0').optional(),
     sale_price: z.number().min(0).nullable().optional(),
     sale_ends_at: z.string().datetime().nullable().optional(),

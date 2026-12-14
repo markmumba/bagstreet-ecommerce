@@ -184,7 +184,7 @@ export const productsHandlers = {
         const validated = createProductSchema.safeParse(body);
 
         if (!validated.success) {
-            throw new ValidationError('Invalid product data', validated.error.errors);
+            throw new ValidationError(validated.error.errors[0]?.message ?? 'Invalid product data', validated.error.errors);
         }
         const sku = generateSku();
         const slug = slugify(validated.data!.name);
@@ -396,7 +396,7 @@ export const productsHandlers = {
         } else {
             const body = await c.req.json<ProductUpdateRequest>();
             const validated = updateProductSchema.safeParse(body);
-            if (!validated.success) throw new ValidationError('Invalid product data', validated.error.errors);
+            if (!validated.success) throw new ValidationError(validated.error.errors[0]?.message ?? 'Invalid product data', validated.error.errors);
             updateData = validated.data!;
         }
 
