@@ -30,4 +30,15 @@ describe('createQueryClient', () => {
     await new MutationObserver(client, { mutationFn: async () => { throw new Error('no'); } }).mutate().catch(() => {});
     expect(client.getQueryState(['categories', 'tree'])?.isInvalidated).toBe(false);
   });
+
+  test('a change in one tab marks the other tabs stale', async () => {
+    const tabA = createQueryClient();
+    const tabB = createQueryClient();
+    tabB.setQueryData(['categories', 'tree'], []);
+
+    await new MutationObserver(tabA, { mutationFn: async () => ({ id: '3' }) }).mutate();
+    await new Promise((resolve) => setTimeout(resolve, 50)); // BroadcastChannel delivers asynchronously
+
+    expect(tabB.getQueryState(['categories', 'tree'])?.isInvalidated).toBe(true);
+  });
 });

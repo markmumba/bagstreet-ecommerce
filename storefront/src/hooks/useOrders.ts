@@ -50,6 +50,11 @@ export function usePlaceOrder() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['cart'] });
+      // The order took stock: product pages, rails and the catalogue would otherwise show the old
+      // counts until their 2-minute cache ran out.
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: ['storefront'] });
+      qc.invalidateQueries({ queryKey: ['recommendations'] });
     },
   });
 }

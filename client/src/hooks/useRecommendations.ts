@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CategoryPairingsRequest } from 'shared';
 import { recommendationsService } from '@/services/recommendations.service';
+import { ADMIN_STALE_MS } from '@/lib/query-client';
 
 export const recommendationKeys = {
   all: ['recommendations'] as const,
@@ -34,7 +35,7 @@ export function useCategoryPairings() {
   return useQuery({
     queryKey: recommendationKeys.categoryPairings,
     queryFn: () => recommendationsService.getCategoryPairings(),
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -53,6 +54,6 @@ export function useRecommendationStats(days = 30) {
   return useQuery({
     queryKey: recommendationKeys.stats(days),
     queryFn: () => recommendationsService.stats(days),
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
