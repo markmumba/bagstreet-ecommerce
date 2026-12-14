@@ -512,7 +512,7 @@ export const ordersHandlers = {
         if (addressProblem) throw new BadRequestError(addressProblem);
         // A pick-up's "address" is the pick-up point, so staff, emails and receipts show where it's collected.
         if (isPickup) {
-            Object.assign(shippingAddress, { address_line1: quote.delivery!.name, address_line2: undefined, city: '', state: '' });
+            Object.assign(shippingAddress, { address_line1: quote.delivery!.name, address_line2: undefined, city: '', state: '', is_pickup: true });
         }
         const itemsWithPrice = orderItemsFromQuote(quote);
         const shippingCost = quote.delivery!.cost;

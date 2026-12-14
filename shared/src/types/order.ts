@@ -92,6 +92,8 @@ export interface ShippingAddress {
     postal_code: string;
     country: string;
     phone?: string;
+    /** Collected from the shop: `address_line1` is the pick-up point. */
+    is_pickup?: boolean;
 }
 
 export interface Order extends BaseType {

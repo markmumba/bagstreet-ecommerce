@@ -25,5 +25,6 @@ export function normalizeShippingAddress(
         postal_code: String(address.postal_code ?? ''),
         country: String(address.country ?? 'Kenya'),
         phone: address.phone ?? fallback.phone ?? undefined,
+        ...(address.is_pickup === true ? { is_pickup: true } : {}),
     };
 }
