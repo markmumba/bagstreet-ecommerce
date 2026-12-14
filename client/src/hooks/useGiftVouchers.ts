@@ -30,7 +30,7 @@ export function useGiftVoucherSummary(enabled: boolean) {
 }
 
 export function useLookupGiftVoucher() {
-  return useMutation({ mutationFn: (code: string) => giftVouchersService.lookup(code) });
+  return useMutation({ mutationFn: (code: string) => giftVouchersService.lookup(code), meta: { invalidates: false } });
 }
 
 /** Issuing, cancelling and adjusting change the list, the balances and the liability. */

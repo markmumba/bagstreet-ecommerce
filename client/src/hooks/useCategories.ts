@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { categoriesService, type CategoryListParams } from '@/services/categories.service';
 import type { CategoryRequest } from 'shared';
 
+// Invalidate categoryKeys.all after a change: the list, the tree (product form dropdowns) and
+// the option list are separate caches.
 export const categoryKeys = {
   all: ['categories'] as const,
   lists: () => [...categoryKeys.all, 'list'] as const,
@@ -54,7 +56,7 @@ export function useCreateCategory() {
   return useMutation({
     mutationFn: (data: CategoryRequest) => categoriesService.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }
@@ -66,7 +68,7 @@ export function useUpdateCategory() {
       categoriesService.update(id, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.detail(variables.id) });
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }
@@ -76,7 +78,7 @@ export function useDeleteCategory() {
   return useMutation({
     mutationFn: (id: string) => categoriesService.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }
