@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { GiftVoucherBalanceResponse, GiftVoucherPurchaseRequest } from 'shared';
 import { apiClient } from '@/services/api';
 
@@ -13,9 +13,12 @@ export interface GiftVoucherPurchaseResponse {
 }
 
 export function useBuyGiftVoucher() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: GiftVoucherPurchaseRequest) =>
       apiClient.post<GiftVoucherPurchaseResponse>('/api/gift-vouchers/purchase', data),
+    // A voucher purchase is an order: a signed-in customer's order list should show it.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['orders'] }),
   });
 }
 

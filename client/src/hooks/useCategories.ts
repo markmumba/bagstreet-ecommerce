@@ -1,7 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { categoriesService, type CategoryListParams } from '@/services/categories.service';
 import type { CategoryRequest } from 'shared';
+import { ADMIN_STALE_MS } from '@/lib/query-client';
 
+// Invalidate categoryKeys.all after a change: the list, the tree (product form dropdowns) and
+// the option list are separate caches.
 export const categoryKeys = {
   all: ['categories'] as const,
   lists: () => [...categoryKeys.all, 'list'] as const,
@@ -16,7 +19,7 @@ export function useCategories(params?: CategoryListParams) {
   return useQuery({
     queryKey: categoryKeys.list(params),
     queryFn: () => categoriesService.getAll(params),
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -27,7 +30,7 @@ export function useCategoryOptions() {
     queryFn: async () => {
       return (await categoriesService.getAll({ limit: 200 })).items;
     },
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -36,7 +39,7 @@ export function useCategoryTree() {
   return useQuery({
     queryKey: categoryKeys.tree(),
     queryFn: () => categoriesService.getTree(),
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -45,7 +48,7 @@ export function useCategory(id: string) {
     queryKey: categoryKeys.detail(id),
     queryFn: () => categoriesService.getById(id),
     enabled: !!id,
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -54,7 +57,7 @@ export function useCreateCategory() {
   return useMutation({
     mutationFn: (data: CategoryRequest) => categoriesService.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }
@@ -66,7 +69,7 @@ export function useUpdateCategory() {
       categoriesService.update(id, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.detail(variables.id) });
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }
@@ -76,7 +79,7 @@ export function useDeleteCategory() {
   return useMutation({
     mutationFn: (id: string) => categoriesService.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });
 }

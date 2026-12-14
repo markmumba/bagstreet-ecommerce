@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { productsService, type ProductListParams } from '@/services/products.service';
 import type { ProductUpdateRequest } from 'shared';
+import { ADMIN_STALE_MS } from '@/lib/query-client';
 
 export const productKeys = {
   all: ['products'] as const,
@@ -15,7 +16,7 @@ export function useProducts(params?: ProductListParams) {
   return useQuery({
     queryKey: productKeys.list(params),
     queryFn: () => productsService.getAll(params),
-    staleTime: 1000 * 60 * 2,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -24,7 +25,7 @@ export function useProductViewCounts(params?: Pick<ProductListParams, 'search' |
   return useQuery({
     queryKey: productKeys.viewCounts(params),
     queryFn: () => productsService.getViewCounts(params),
-    staleTime: 1000 * 60 * 2,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
@@ -33,7 +34,7 @@ export function useProduct(id: string) {
     queryKey: productKeys.detail(id),
     queryFn: () => productsService.getById(id),
     enabled: !!id,
-    staleTime: 1000 * 60 * 5,
+    staleTime: ADMIN_STALE_MS,
   });
 }
 
