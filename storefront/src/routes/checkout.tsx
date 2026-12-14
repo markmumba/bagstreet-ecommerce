@@ -8,6 +8,7 @@ import { useCart, useCartQuote, useClearCart } from '@/hooks/useCart';
 import { isAwaitingPrompt, useInitiatePayment, usePaymentStatus, usePlaceOrder } from '@/hooks/useOrders';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveShippingLocations } from '@/hooks/useShipping';
+import { DeliveryAreaPicker } from '@/components/checkout/DeliveryAreaPicker';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useSeo } from '@/hooks/useSeo';
 import { formatPrice } from '@/lib/format';
@@ -36,7 +37,6 @@ type FormState = {
 };
 
 /** Locations are shown as a radio list when there are few, otherwise as a select. */
-const MAX_RADIO_LOCATIONS = 8;
 
 function CheckoutPage() {
   const search = Route.useSearch();
@@ -499,48 +499,12 @@ function CheckoutForm() {
           <FormSection number={2} title="Delivery">
             <fieldset>
               <legend className="text-label-caps">Delivery area</legend>
-              {locations.length > MAX_RADIO_LOCATIONS ? (
-                <select
-                  value={shippingLocationId}
-                  onChange={(e) => setShippingLocationId(e.target.value)}
-                  required
-                  className={`${inputClass} mt-3`}
-                >
-                  <option value="">Select a delivery area…</option>
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={String(loc.id)}>
-                      {loc.name} — {formatPrice(Number(loc.price))}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="mt-3 divide-y divide-border border-y border-border">
-                  {locations.map((loc) => {
-                    const checked = shippingLocationId === String(loc.id);
-                    return (
-                      <label key={loc.id} className="flex cursor-pointer items-center justify-between gap-4 py-4">
-                        <span className="flex items-center gap-3">
-                          <input
-                            type="radio"
-                            name="shipping_location"
-                            value={String(loc.id)}
-                            checked={checked}
-                            onChange={(e) => setShippingLocationId(e.target.value)}
-                            required
-                            className="h-4 w-4 accent-[var(--espresso)]"
-                          />
-                          <span className="text-[15px]">{loc.name}</span>
-                        </span>
-                        <span className="text-[14px] tabular-nums text-foreground-muted">
-                          {qualifiesForFreeDelivery ? (
-                            <><span className="mr-2 line-through text-foreground-faint">{formatPrice(Number(loc.price))}</span>Free</>
-                          ) : formatPrice(Number(loc.price))}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+              <DeliveryAreaPicker
+                areas={locations}
+                value={shippingLocationId}
+                onChange={setShippingLocationId}
+                freeDelivery={qualifiesForFreeDelivery}
+              />
             </fieldset>
 
             <div className="mt-8 grid gap-x-6 gap-y-7 sm:grid-cols-2">
