@@ -3,7 +3,7 @@ import { normalise, searchDeliveryAreas, sortDeliveryAreas } from './delivery-ar
 
 const areas = [
   { id: 1, name: 'Kahawa Sukari, Runda, Ruaka', price: '550.00' },
-  { id: 2, name: 'Store pick-up – Digital Shopping Mall, Moi Avenue', price: '0.00' },
+  { id: 2, name: 'Store pick-up – Imenti House, Bemack Exhibition', price: '0.00' },
   { id: 3, name: 'Westlands, ABC, Kilimani, South B & C', price: '350.00' },
   { id: 4, name: "Murang'a, Nyeri, Meru", price: '300.00' },
   { id: 5, name: 'CBD', price: '100.00' },
