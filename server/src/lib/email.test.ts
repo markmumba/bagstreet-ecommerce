@@ -103,7 +103,9 @@ describe('email senders', () => {
         const html = emailHtml();
         expect(html).toContain('Collect from');
         expect(html).toContain('Store pick-up – Imenti House');
-        expect(html).toContain('ready to collect');
+        expect(html).toContain('with your order number to collect it');
+        expect(html).not.toContain('ready to collect');
+        expect(html).not.toContain('WhatsApp you');
         expect(html).toContain('once you&#039;ve collected it');
         expect(html).not.toContain('Delivering to');
         expect(html).not.toContain('arrange delivery');

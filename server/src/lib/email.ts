@@ -148,12 +148,12 @@ export async function sendOrderConfirmationEmail(
     // A store pick-up is collected, not delivered: its "address" is the pick-up point.
     const wording = pickup
         ? {
-            intro: "We've received your payment and we'll call or WhatsApp you when it's ready to collect.",
+            intro: "We've received your payment. Come by the shop with your order number to collect it.",
             heading: 'Collect from',
-            place: "We'll let you know when it's ready.",
+            place: 'Bring your order number when you come.',
             receivedHeading: "One last thing, once you've collected it.",
             receivedText: 'Once you have your order, let us know you received it. Only confirm after you collect it.',
-            textIntro: "We'll call or WhatsApp you when it's ready to collect.",
+            textIntro: 'Come by the shop with your order number to collect it.',
             textReceived: "Only after you've collected it, confirm you've received it:",
         }
         : {

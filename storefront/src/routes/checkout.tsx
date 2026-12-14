@@ -523,7 +523,7 @@ function CheckoutForm() {
               <div className="mt-8 space-y-7">
                 <div className="border-l-2 border-[var(--brass)] bg-[var(--surface)] px-4 py-3 text-[14px] leading-6">
                   <p className="text-foreground">You'll collect this order from our shop, so there's no address to fill in.</p>
-                  <p className="mt-1 text-foreground-muted">We'll call or WhatsApp you when it's ready to collect.</p>
+                  <p className="mt-1 text-foreground-muted">Pay now, then come by the shop with your order number.</p>
                 </div>
                 <div className="grid gap-x-6 gap-y-7">
                   <Field label="Notes (optional)" className="sm:col-span-2">
