@@ -43,6 +43,11 @@ export const productsService = {
     return apiClient.put<ProductResponse>(`/api/products/${id}`, data);
   },
 
+  /** Tag saved photos with the colour they show (null = every colour). */
+  setImageColors: async (id: string, images: { id: string; color: string | null }[]) => {
+    return apiClient.put<ProductResponse>(`/api/products/${id}/images/colors`, { images });
+  },
+
   updateForm: async (id: string, data: FormData) => {
     return apiClient.putForm<ProductResponse>(`/api/products/${id}`, data);
   },

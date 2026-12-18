@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import type { ProductResponse } from 'shared';
 import { ImageIcon, Plus, Star, X } from 'lucide-react';
-import { useCreateProduct, useUpdateProduct, useUpdateProductForm } from '@/hooks/useProducts';
+import { useCreateProduct, useSetImageColors, useUpdateProduct, useUpdateProductForm } from '@/hooks/useProducts';
+import { useProductVariants } from '@/hooks/useVariants';
 import { useCategoryTree } from '@/hooks/useCategories';
 import type { CategoryTreeNode } from 'shared';
 import { cn } from '@/lib/utils';
@@ -54,15 +55,22 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
   const [imageError, setImageError] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [saveError, setSaveError] = useState('');
+  // Saved photo id -> colour it shows ('' = every colour).
+  const [photoColors, setPhotoColors] = useState<Record<string, string>>({});
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: categoryTree } = useCategoryTree();
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
   const updateFormMutation = useUpdateProductForm();
+  const setImageColorsMutation = useSetImageColors();
+  const { data: variants = [] } = useProductVariants(product?.id ?? '');
+  const colourOptions = [...new Set(variants.map((variant) => variant.color?.trim()).filter(Boolean))] as string[];
+  const savedImages = product?.images ?? [];
+  const changedPhotoColors = savedImages.filter((image) => (photoColors[image.id] ?? '') !== (image.color ?? ''));
 
   const isEditing = !!product;
-  const isLoading = createMutation.isPending || updateMutation.isPending || updateFormMutation.isPending;
+  const isLoading = createMutation.isPending || updateMutation.isPending || updateFormMutation.isPending || setImageColorsMutation.isPending;
 
   useEffect(() => {
     setSaveError('');
@@ -75,6 +83,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
       setImageInputKey((key) => key + 1);
       setImageError('');
       setIsActive(product.is_active);
+      setPhotoColors(Object.fromEntries((product.images ?? []).map((image) => [image.id, image.color ?? ''])));
     } else {
       setName('');
       setDescription('');
@@ -191,6 +200,13 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
             id: product.id,
             data: { name: name.trim(), description: description.trim(), price: parseFloat(price), is_active: isActive },
           });
+          // New photos replace the gallery, so colour tags only apply to the photos already saved.
+          if (changedPhotoColors.length > 0) {
+            await setImageColorsMutation.mutateAsync({
+              id: product.id,
+              images: changedPhotoColors.map((image) => ({ id: image.id, color: photoColors[image.id] || null })),
+            });
+          }
         }
       } else {
         const formData = new FormData();
@@ -337,32 +353,85 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
               </Label>
               <p className="text-xs text-muted-foreground">
                 Add up to {maxImageCount} images. The first image is used as the main product image.
-                {isEditing ? ' Selecting new images replaces the current gallery.' : ''}
+                {isEditing ? ' Selecting new images replaces the current gallery (and its colour tags).' : ''}
               </p>
             </div>
 
             {isEditing && (product?.images?.length || product?.image_url) && imageFiles.length === 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">Current gallery</p>
-                <div className="flex gap-2 overflow-x-auto rounded-lg border bg-muted/30 p-2">
-                  {(product.images?.length ? product.images : [{ id: 'primary', url: product.image_url }]).map((image, index) => (
-                    <div key={image.id} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-                      <img
-                        src={image.url}
-                        alt={`Photo ${index + 1} of ${product.name}`}
-                        width={80}
-                        height={80}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                      {index === 0 && (
-                        <span className="absolute left-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm">
-                          Main
-                        </span>
-                      )}
+                {colourOptions.length > 0 && savedImages.length > 0 ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Pick the colour each photo shows. On the shop, choosing that colour shows its photos.
+                      Leave group shots and close-ups on “All colours”.
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {savedImages.map((image, index) => (
+                        <div key={image.id} className="overflow-hidden rounded-lg border bg-background">
+                          <div className="relative aspect-square bg-muted">
+                            <img
+                              src={image.url}
+                              alt={`Photo ${index + 1} of ${product.name}`}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                            {index === 0 && (
+                              <span className="absolute left-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm">
+                                Main
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-2">
+                            <label htmlFor={`photo-colour-${image.id}`} className="sr-only">
+                              Colour shown in photo {index + 1}
+                            </label>
+                            <select
+                              id={`photo-colour-${image.id}`}
+                              value={photoColors[image.id] ?? ''}
+                              onChange={(e) => setPhotoColors((current) => ({ ...current, [image.id]: e.target.value }))}
+                              disabled={isLoading}
+                              className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            >
+                              <option value="">All colours</option>
+                              {colourOptions.map((colour) => (
+                                <option key={colour} value={colour}>{colour}</option>
+                              ))}
+                              {photoColors[image.id] && !colourOptions.includes(photoColors[image.id]) && (
+                                <option value={photoColors[image.id]}>{photoColors[image.id]} (no longer a colour)</option>
+                              )}
+                            </select>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </>
+                ) : (
+                  <div className="flex gap-2 overflow-x-auto rounded-lg border bg-muted/30 p-2">
+                    {(product.images?.length ? product.images : [{ id: 'primary', url: product.image_url }]).map((image, index) => (
+                      <div key={image.id} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        <img
+                          src={image.url}
+                          alt={`Photo ${index + 1} of ${product.name}`}
+                          width={80}
+                          height={80}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        {index === 0 && (
+                          <span className="absolute left-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm">
+                            Main
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {colourOptions.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Add colours under Variants to match photos to colours.
+                  </p>
+                )}
               </div>
             )}
 

@@ -6,7 +6,7 @@ import { PRODUCT_LIST_SORTS, PRODUCT_LIST_VIEWS } from "shared/dist";
 import type { ProductDeleteResponse, ProductListSort, ProductListView, ProductRequest, ProductResponse, ProductUpdateRequest } from "shared/dist";
 import { success, paginated } from "@server/lib/response";
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError, ValidationError } from "@server/lib/errors";
-import { createProductSchema, updateProductSchema } from "./products.schema";
+import { createProductSchema, imageColorsSchema, updateProductSchema } from "./products.schema";
 import { generateSku, slugify } from "@server/lib/util";
 import { imageUploadService } from "@server/services/image-upload-service";
 import {
@@ -26,6 +26,7 @@ function toProductResponse(product: any): ProductResponse {
         product_id: image.product_id.toString(),
         url: image.url,
         alt_text: image.alt_text ?? undefined,
+        color: image.color ?? null,
         position: Number(image.position),
         is_primary: Boolean(image.is_primary),
         created_at: image.created_at,
@@ -449,6 +450,33 @@ export const productsHandlers = {
             after: { sale_price: updated.sale_price, sale_ends_at: updated.sale_ends_at },
         });
         return success(c, response, body.sale_price == null ? 'Sale removed' : 'Sale updated');
+    },
+
+    /** Tags saved photos with the colour they show. */
+    setImageColors: async (c: AppContext) => {
+        const id = parseInt(c.req.param('id')!, 10);
+        const validated = imageColorsSchema.safeParse(await c.req.json());
+        if (!validated.success) throw new ValidationError(validated.error.errors[0]?.message ?? 'Invalid photo colours', validated.error.errors);
+
+        const product = await productsQueries.findByIdAnyStatus(id);
+        if (!product) throw new NotFoundError('Product', id);
+
+        const before = await productsQueries.findImagesByProductId(id);
+        const known = new Set(before.map((image) => Number(image.id)));
+        if (validated.data.images.some((image) => !known.has(image.id))) {
+            throw new BadRequestError('These photos have changed since you opened the product. Close it and open it again.');
+        }
+
+        await productsQueries.setImageColors(id, validated.data.images);
+        const images = await productsQueries.findImagesByProductId(id);
+        await auditFromContext(c, {
+            action: 'PRODUCT_PHOTO_COLORS_UPDATED',
+            entityType: 'product',
+            entityId: id,
+            before: before.map(({ id: imageId, color }) => ({ id: imageId, color })),
+            after: images.map(({ id: imageId, color }) => ({ id: imageId, color })),
+        });
+        return success(c, toProductResponse({ ...product, images }), 'Photo colours saved');
     },
 
     onSale: async (c: AppContext) => {

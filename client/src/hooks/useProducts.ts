@@ -74,6 +74,18 @@ export function useUpdateProductForm() {
   });
 }
 
+export function useSetImageColors() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, images }: { id: string; images: { id: string; color: string | null }[] }) =>
+      productsService.setImageColors(id, images),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: productKeys.all });
+    },
+  });
+}
+
 export function useDeleteProduct() {
   const queryClient = useQueryClient();
 
