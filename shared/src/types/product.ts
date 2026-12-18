@@ -21,6 +21,8 @@ export interface ProductImage {
     product_id: string,
     url: string,
     alt_text?: string,
+    /** The variant colour this photo shows; empty = every colour. */
+    color?: string | null,
     position: number,
     is_primary: boolean,
     created_at: string,

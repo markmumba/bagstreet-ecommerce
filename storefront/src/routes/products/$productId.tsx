@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Check, Lock, Truck } from 'lucide-react';
 import { useProduct, useProductVariants } from '@/hooks/useProducts';
 import { useAddToCart } from '@/hooks/useCart';
@@ -7,6 +7,8 @@ import { useSeo } from '@/hooks/useSeo';
 import { useStorefrontHome } from '@/hooks/useStorefrontHome';
 import { ProductRail } from '@/components/home/ProductRail';
 import { RecentlyViewedRail } from '@/components/product/RecentlyViewedRail';
+import { ProductGallery } from '@/components/product/ProductGallery';
+import { photosForColour } from '@/lib/gallery-photos';
 import { useProductRecommendations } from '@/hooks/useRecommendations';
 import { recordRecentlyViewed } from '@/lib/recently-viewed';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
@@ -32,13 +34,11 @@ function findCategoryPath(tree: CategoryTreeNode[], id: string | undefined) {
 
 function ProductDetailPage() {
   const { productId } = Route.useParams();
-  const galleryRef = useRef<HTMLDivElement>(null);
 
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [showSelectionPrompt, setShowSelectionPrompt] = useState(false);
 
   const { data: productRes, isLoading } = useProduct(productId);
@@ -52,7 +52,7 @@ function ProductDetailPage() {
   const galleryImages = useMemo(() => {
     if (!product) return [];
     const images = product.images?.length
-      ? product.images.map((image) => ({ url: image.url, alt: image.alt_text || product.name }))
+      ? product.images.map((image) => ({ url: image.url, alt: image.alt_text || product.name, color: image.color }))
       : product.image_url ? [{ url: product.image_url, alt: product.name }] : [];
     return images;
   }, [product]);
@@ -86,26 +86,6 @@ function ProductDetailPage() {
     }
   }, [productId, productSlug, navigate]);
 
-  useEffect(() => {
-    setSelectedImageIndex(0);
-    galleryRef.current?.scrollTo({ left: 0 });
-  }, [productId, galleryImages.length]);
-
-  // Mobile gallery: track which slide is in view for the counter.
-  const onGalleryScroll = () => {
-    const el = galleryRef.current;
-    if (!el) return;
-    setSelectedImageIndex(Math.round(el.scrollLeft / el.clientWidth));
-  };
-
-  const scrollToImage = (index: number) => {
-    const el = galleryRef.current;
-    if (el) el.scrollTo({
-      left: index * el.clientWidth,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-  };
-
   // Distinct colors and sizes across ALL active variants
   const allColors = useMemo(
     () => [...new Set(activeVariants.map((v) => v.color).filter(Boolean))] as string[],
@@ -114,6 +94,12 @@ function ProductDetailPage() {
   const allSizes = useMemo(
     () => [...new Set(activeVariants.map((v) => v.size).filter(Boolean))] as string[],
     [activeVariants]
+  );
+
+  // Picking a colour shows that colour's photos (plus the general ones).
+  const shownPhotos = useMemo(
+    () => photosForColour(galleryImages, selectedColor, allColors),
+    [galleryImages, selectedColor, allColors],
   );
 
   // Whether these dimensions actually differentiate variants
@@ -313,64 +299,9 @@ function ProductDetailPage() {
       </nav>
 
       <div className="grid gap-8 pb-20 lg:grid-cols-12 lg:gap-8">
-        {/* Gallery — swipeable on mobile, stacked lookbook on desktop */}
+        {/* Gallery — one photo at a time; follows the chosen colour */}
         <div className="lg:col-span-7">
-          {galleryImages.length === 0 ? (
-            <div className="flex aspect-[4/5] items-center justify-center bg-surface text-label-caps text-foreground-faint">
-              Image coming soon
-            </div>
-          ) : (
-            <>
-              <div
-                ref={galleryRef}
-                onScroll={onGalleryScroll}
-                aria-label="Product images"
-                className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
-                           lg:grid lg:snap-none lg:grid-cols-2 lg:gap-2 lg:overflow-visible"
-              >
-                {galleryImages.map((image, index) => (
-                  <div
-                    key={`${image.url}-${index}`}
-                    className={`aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-surface ${
-                      // Lead image spans the full width; the rest pair up beneath it.
-                      index === 0 || (index === galleryImages.length - 1 && galleryImages.length % 2 === 0)
-                        ? 'lg:col-span-2'
-                        : ''
-                    }`}
-                  >
-                    <img
-                      src={image.url}
-                      alt={index === 0 ? image.alt : `${image.alt}, view ${index + 1}`}
-                      loading={index === 0 ? 'eager' : 'lazy'}
-                      fetchPriority={index === 0 ? 'high' : 'auto'}
-                      decoding="async"
-                      sizes="(min-width: 1024px) 58vw, 100vw"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              {galleryImages.length > 1 && (
-                <div className="mt-4 flex items-center justify-center gap-2 lg:hidden">
-                  {galleryImages.map((_, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => scrollToImage(index)}
-                      aria-label={`View image ${index + 1} of ${galleryImages.length}`}
-                      aria-current={selectedImageIndex === index}
-                      className="flex h-6 w-8 items-center justify-center"
-                    >
-                      <span className={`h-px w-8 transition-[transform,background-color] duration-150 ease-[var(--motion-ease-out)] motion-reduce:transition-none ${
-                        selectedImageIndex === index ? 'scale-x-100 bg-foreground' : 'scale-x-50 bg-stone'
-                      }`} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
+          <ProductGallery photos={shownPhotos} />
         </div>
 
         {/* Details */}

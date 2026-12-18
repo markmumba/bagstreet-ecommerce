@@ -19,3 +19,12 @@ export const updateProductSchema = z.object({
     is_featured: z.boolean().optional(),
     is_active: z.boolean().optional(),
 })
+
+/** Body of PUT /api/products/:id/images/colors. A blank colour means the photo shows every colour. */
+export const imageColorsSchema = z.object({
+    images: z.array(z.object({
+        id: z.coerce.number().int().positive(),
+        color: z.string().trim().max(50, 'Colour must be 50 characters or fewer').nullable()
+            .transform((value) => (value ? value : null)),
+    })).max(50),
+});

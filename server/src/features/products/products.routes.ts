@@ -17,6 +17,7 @@ productsRoutes.get('/:id', productsHandlers.get);
 productsRoutes.post('/', ...requireAdmin, productsHandlers.create);
 productsRoutes.put('/:id', ...requireAdmin, productsHandlers.update);
 productsRoutes.patch('/:id/sale', ...requireAdmin, productsHandlers.setSale);
+productsRoutes.put('/:id/images/colors', ...requireAdmin, productsHandlers.setImageColors);
 productsRoutes.delete('/:id', ...requireAdmin, productsHandlers.delete);
 
 // Variant sub-routes

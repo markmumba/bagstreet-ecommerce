@@ -244,7 +244,7 @@ export const productsQueries = {
 
     findImagesByProductId: async (productId: number): Promise<ProductImageRow[]> => {
         return await sql<ProductImageRow[]>`
-            SELECT id, product_id, url, alt_text, position, is_primary, created_at
+            SELECT id, product_id, url, alt_text, color, position, is_primary, created_at
             FROM product_images
             WHERE product_id = ${productId}
             ORDER BY is_primary DESC, position ASC, id ASC
@@ -257,11 +257,27 @@ export const productsQueries = {
         if (safeProductIds.length === 0) return [];
 
         return await sql<ProductImageRow[]>`
-            SELECT id, product_id, url, alt_text, position, is_primary, created_at
+            SELECT id, product_id, url, alt_text, color, position, is_primary, created_at
             FROM product_images
             WHERE product_id IN ${sql(safeProductIds)}
             ORDER BY product_id ASC, is_primary DESC, position ASC, id ASC
         `;
+    },
+
+    /** Tags photos with the colour they show. Only touches photos of this product; returns how many changed. */
+    setImageColors: async (productId: number, images: { id: number; color: string | null }[]): Promise<number> => {
+        let changed = 0;
+        await sql.begin(async (tx: typeof sql) => {
+            for (const image of images) {
+                const rows = await tx`
+                    UPDATE product_images SET color = ${image.color}
+                    WHERE id = ${image.id} AND product_id = ${productId}
+                    RETURNING id
+                `;
+                changed += rows.length;
+            }
+        });
+        return changed;
     },
 
     replaceImages: async (productId: number, images: { url: string; alt_text?: string | null; position: number; is_primary: boolean }[]): Promise<void> => {

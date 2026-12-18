@@ -21,6 +21,7 @@ import { paystackReconciliationMigration } from './020_paystack_reconciliation';
 import { unwrapProviderFeeMetadataMigration } from './021_unwrap_provider_fee_metadata';
 import { userDeactivatedAtMigration } from './022_user_deactivated_at';
 import { shippingLocationPickupMigration } from './023_shipping_location_pickup';
+import { productImageColorMigration } from './024_product_image_color';
 import type { Migration } from './types';
 
 export const migrations: Migration[] = [
@@ -47,4 +48,5 @@ export const migrations: Migration[] = [
     unwrapProviderFeeMetadataMigration,
     userDeactivatedAtMigration,
     shippingLocationPickupMigration,
+    productImageColorMigration,
 ];
