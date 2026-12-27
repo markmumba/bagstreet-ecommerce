@@ -38,12 +38,22 @@ export function hasSessionHint(): boolean {
   }
 }
 
+const BASE_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+
+function toApiError(error: AxiosError<ApiResponse>) {
+  return {
+    message: error.response?.data?.message || 'An unexpected error occurred',
+    status: error.response?.status || 500,
+  };
+}
+
 class ApiClient {
   private client: AxiosInstance;
+  private publicClient = axios.create({ baseURL: BASE_URL, timeout: 10000 });
 
   constructor() {
     this.client = axios.create({
-      baseURL: import.meta.env.VITE_SERVER_URL || 'http://localhost:3000',
+      baseURL: BASE_URL,
       headers: {
         'Content-Type': 'application/json',
         'X-Bagstreet-App': 'storefront',
@@ -114,14 +124,24 @@ class ApiClient {
           if (window.location.pathname !== '/login') window.location.href = '/login';
           return Promise.reject(error);
         }
-        return Promise.reject({
-          message: error.response?.data?.message || 'An unexpected error occurred',
-          status: error.response?.status || 500,
-        });
+        return Promise.reject(toApiError(error));
       }
     );
   }
 
+  /**
+   * For data that is the same for everyone. Sends no custom headers or cookies, so the browser skips
+   * the CORS preflight, can use the copy preloaded by the page (vite.config.ts), and doesn't wait
+   * for a session to be restored.
+   */
+  async getPublic<T>(url: string, params?: Record<string, unknown>) {
+    try {
+      const res = await this.publicClient.get<ApiResponse<T>>(url, { params });
+      return res.data;
+    } catch (error) {
+      throw toApiError(error as AxiosError<ApiResponse>);
+    }
+  }
   async get<T>(url: string, params?: Record<string, unknown>) {
     const res = await this.client.get<ApiResponse<T>>(url, { params });
     return res.data;

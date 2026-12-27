@@ -24,7 +24,7 @@ export function useProductRecommendations(productId: string | number | undefined
   const id = productId == null ? '' : String(productId);
   return useQuery({
     queryKey: ['recommendations', 'product', id],
-    queryFn: async () => (await apiClient.get<ProductRecommendationsResponse>(`/api/recommendations/products/${id}`)).data!,
+    queryFn: async () => (await apiClient.getPublic<ProductRecommendationsResponse>(`/api/recommendations/products/${id}`)).data!,
     enabled: /^\d+$/.test(id),
     staleTime: STALE_TIME,
     retry: 1,

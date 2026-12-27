@@ -1,3 +1,4 @@
+import { photoUrl } from '@/lib/image-sizes';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { z } from 'zod';
@@ -598,7 +599,7 @@ function CheckoutForm() {
                   <li key={item.variant_id} className="flex gap-4">
                     <div className="relative w-16 shrink-0">
                       <div className="aspect-[4/5] overflow-hidden bg-background">
-                        {image && <img src={image} alt="" className="h-full w-full object-cover" />}
+                        {image && <img src={photoUrl(image, 'thumb')} alt="" className="h-full w-full object-cover" />}
                       </div>
                       <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-espresso px-1 text-[11px] text-background">
                         {item.quantity}

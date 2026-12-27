@@ -5,6 +5,11 @@ import { ProductCard, ProductCardSkeleton } from '@/components/product/ProductCa
 import { trackRecommendation } from '@/hooks/useRecommendations';
 import { useRailImpression } from '@/hooks/useRailImpression';
 
+/**
+ * Tells the browser which photo file to pick. Phones get less than the real 72vw on purpose: their 3x
+ * screens would otherwise download the 1200px photos, and 640px is already sharp at this size.
+ */
+const ITEM_SIZES = '(min-width: 640px) 302px, 210px';
 const ITEM_WIDTH = 'w-[72vw] shrink-0 snap-start sm:w-[42vw] lg:w-[calc((min(100vw,1440px)-10rem-4.5rem)/4)]';
 
 interface ProductRailProps {
@@ -81,7 +86,7 @@ export function ProductRail({ eyebrow, title, products, isLoading, rail, skeleto
                 className={ITEM_WIDTH}
                 onClick={rail ? () => trackRecommendation(rail, 'click') : undefined}
               >
-                <ProductCard product={product} priority={!rail && index < 2} />
+                <ProductCard product={product} priority={!rail && index < 2} sizes={ITEM_SIZES} />
               </li>
             ))}
       </ul>

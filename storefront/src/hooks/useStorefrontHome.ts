@@ -12,7 +12,7 @@ export function useStorefrontHome(params: StorefrontHomeParams) {
   return useQuery({
     queryKey: ['storefront', 'home', params],
     queryFn: () =>
-      apiClient.get<StorefrontHomeResponse>('/api/storefront/home', {
+      apiClient.getPublic<StorefrontHomeResponse>('/api/storefront/home', {
         search: params.search || undefined,
         categoryId: params.categoryId || undefined,
         limit: params.limit ?? 48,

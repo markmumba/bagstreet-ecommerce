@@ -1,3 +1,4 @@
+import { photoSrcSet, photoUrl } from '@/lib/image-sizes';
 import { useEffect, useRef, useState } from 'react';
 import type { GalleryPhoto } from '@/lib/gallery-photos';
 
@@ -71,12 +72,13 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
               className="aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-surface cursor-zoom-in"
             >
               <img
+                sizes="(min-width: 1024px) 58vw, 100vw"
+                srcSet={photoSrcSet(photo.url)}
                 src={photo.url}
                 alt={i === 0 ? photo.alt : `${photo.alt}, view ${i + 1}`}
                 loading={i === 0 ? 'eager' : 'lazy'}
                 fetchPriority={i === 0 ? 'high' : 'auto'}
                 decoding="async"
-                sizes="(min-width: 1024px) 58vw, 100vw"
                 draggable={false}
                 className="h-full w-full object-cover"
               />
@@ -110,7 +112,7 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
                   i === index ? 'border-foreground opacity-100' : 'border-transparent opacity-70 hover:opacity-100'
                 }`}
               >
-                <img src={photo.url} alt="" loading="lazy" decoding="async" sizes="72px" className="h-full w-full object-cover" />
+                <img src={photoUrl(photo.url, 'thumb')} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>

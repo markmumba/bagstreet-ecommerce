@@ -14,7 +14,7 @@ export function useStorefrontCatalog(params: CatalogParams) {
   return useQuery({
     queryKey: ['storefront', 'catalog', params],
     queryFn: () =>
-      apiClient.get<StorefrontCatalogResponse>('/api/storefront/catalog', {
+      apiClient.getPublic<StorefrontCatalogResponse>('/api/storefront/catalog', {
         ...params,
         limit: 24,
       }),

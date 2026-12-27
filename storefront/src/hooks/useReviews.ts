@@ -9,7 +9,7 @@ export function useProductReviews(productId: string | undefined) {
   return useInfiniteQuery({
     queryKey: ['product-reviews', productId],
     queryFn: ({ pageParam }) =>
-      apiClient.get<ProductReviewsResponse>(`/api/reviews/products/${productId}`, {
+      apiClient.getPublic<ProductReviewsResponse>(`/api/reviews/products/${productId}`, {
         page: pageParam,
         limit: REVIEWS_PAGE_SIZE,
       }),
