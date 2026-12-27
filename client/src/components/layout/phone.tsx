@@ -26,7 +26,7 @@ export function PhoneHeader({ title, children }: { title: string; children?: Rea
     <header className="phone-header">
       <div className="flex h-14 items-center gap-1 px-2">
         {!isTab && (
-          <Link to="/more" aria-label="Back to More" className="flex size-11 shrink-0 items-center justify-center rounded-full active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <Link to="/more" aria-label="Back to More" className="nav-link flex size-11 shrink-0 items-center justify-center rounded-full active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <ArrowLeft className="size-5" />
           </Link>
         )}
@@ -59,6 +59,7 @@ export function PhoneTabs() {
         <Link
           key={item.href}
           to={item.href}
+          className="nav-link"
           aria-current={item.active ? 'page' : undefined}
           // Tapping the open tab goes back to the top of its list.
           onClick={(event) => {

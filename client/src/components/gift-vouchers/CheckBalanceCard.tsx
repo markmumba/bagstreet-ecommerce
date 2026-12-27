@@ -34,7 +34,7 @@ export function CheckBalanceCard({ onOpen }: { onOpen: (id: string) => void }) {
         <Input id="check-voucher-code" value={code}
           onChange={(e) => { setCode(e.target.value.toUpperCase()); setMissingCode(false); }}
           placeholder="BGST-XXXX-XXXX-XXXX-XXXX…" className="font-mono" maxLength={40}
-          autoComplete="off" spellCheck={false} aria-invalid={missingCode || undefined} />
+          autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={missingCode || undefined} />
         <Button type="submit" variant="outline" disabled={lookup.isPending}>
           <Search className="h-4 w-4" />
           Check

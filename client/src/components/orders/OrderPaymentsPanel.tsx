@@ -261,6 +261,8 @@ function RefundForm({ orderId, cashRefundable, voucherRefundable, onDone }: {
           onChange={(e) => setExternalReference(e.target.value.toUpperCase())}
           placeholder="e.g. M-Pesa code SJK3XXXXXX…"
           maxLength={100}
+          autoCapitalize="characters"
+          autoCorrect="off"
           spellCheck={false}
           autoComplete="off"
         />

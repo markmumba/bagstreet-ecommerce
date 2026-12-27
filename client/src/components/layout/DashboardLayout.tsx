@@ -80,7 +80,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <div role="status" aria-label="Loading" className="h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
       </div>
     );
@@ -90,7 +90,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   if (isManager && !isManagerAllowedPage) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <div role="status" aria-label="Loading" className="h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
       </div>
     );
@@ -120,7 +120,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       >
         Skip to content
       </a>
-      <div className="flex min-h-screen w-full bg-background">
+      <div className="flex min-h-dvh w-full bg-background">
         {/* Phones have a bottom bar and a header per page (PhoneHeader) instead. */}
         {!isMobile && <Sidebar>
           <SidebarContent>
