@@ -27,3 +27,16 @@ describe('photo colour tags', () => {
         expect(imageColorsSchema.safeParse({ images: [{ id: 0, color: 'Black' }] }).success).toBe(false);
     });
 });
+
+describe('changing the category', () => {
+    test('is optional and accepts the id as text', () => {
+        expect(updateProductSchema.parse({ name: 'Bag' }).category_id).toBeUndefined();
+        expect(updateProductSchema.parse({ category_id: '7' }).category_id).toBe(7);
+    });
+
+    test('rejects an empty or invalid category', () => {
+        for (const category_id of ['', 0, 'shoes', null]) {
+            expect(updateProductSchema.safeParse({ category_id }).success).toBe(false);
+        }
+    });
+});

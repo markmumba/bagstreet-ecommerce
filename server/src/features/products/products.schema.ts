@@ -11,6 +11,7 @@ export const createProductSchema = z.object({
 });
 
 export const updateProductSchema = z.object({
+    category_id: z.coerce.number().int().positive('Choose a category').optional(),
     name: z.string().min(1,"Name is required").max(200,'Name must be 200 characters or fewer').optional(),
     description: z.string().max(1000,'Description must be 1000 characters or fewer').optional(),
     price: z.number().min(0,'Price must be greater than 0').optional(),

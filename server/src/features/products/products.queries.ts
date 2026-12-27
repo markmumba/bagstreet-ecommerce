@@ -306,7 +306,7 @@ export const productsQueries = {
         return newProduct;
     },
 
-    update: async (id: number, product: { name?: string; description?: string; price?: number; image_url?: string; is_active?: boolean; is_featured?: boolean; sale_price?: number | null; sale_ends_at?: string | null }): Promise<Product | undefined> => {
+    update: async (id: number, product: { category_id?: number; name?: string; description?: string; price?: number; image_url?: string; is_active?: boolean; is_featured?: boolean; sale_price?: number | null; sale_ends_at?: string | null }): Promise<Product | undefined> => {
         const [updatedProduct] = await sql<Product[]>`UPDATE products SET ${sql(product)} WHERE id = ${id} RETURNING *`;
         return updatedProduct;
     },
