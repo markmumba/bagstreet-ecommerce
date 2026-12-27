@@ -87,3 +87,20 @@ export function useOverlayHistory(open: boolean, requestClose: () => void) {
     };
   }, [active, router]);
 }
+
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/**
+ * Closes everything open over the screen, top first, before going somewhere else. False when
+ * something stayed open: a form with unsaved changes is asking what to do with them.
+ */
+export async function closeOverlays(): Promise<boolean> {
+  for (const overlay of [...overlays].reverse()) {
+    overlay.requestClose();
+    await wait(50);
+    if (overlays.includes(overlay)) return false;
+  }
+  // Their history entries go a moment later. Leaving before that would undo the new page instead.
+  for (let i = 0; i < 20 && attachedTo && read(attachedTo).depth > 0; i++) await wait(50);
+  return true;
+}

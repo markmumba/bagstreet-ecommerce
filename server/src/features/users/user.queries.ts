@@ -108,6 +108,7 @@ export const UsersQueries = {
         await db`DELETE FROM refresh_tokens WHERE user_id = ${userId}`;
         await db`DELETE FROM user_invitations WHERE user_id = ${userId} AND used_at IS NULL`;
         await db`DELETE FROM password_reset_tokens WHERE user_id = ${userId} AND used_at IS NULL`;
+        await db`DELETE FROM push_subscriptions WHERE user_id = ${userId}`;
     },
 
     /** Changes the password of an account that is still active. Never switches an account on. */
