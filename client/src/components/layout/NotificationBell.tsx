@@ -2,6 +2,8 @@ import { useRef, useState, useEffect } from 'react';
 import { Bell } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useNotifications, useMarkRead, useMarkAllRead } from '@/hooks/useNotifications';
 import type { NotificationItem } from '@/services/notifications.service';
 import { formatRelative } from '@/lib/format';
@@ -42,6 +44,7 @@ export function NotificationBell() {
     const ref = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const navigate = useNavigate();
+    const isMobile = useIsMobile();
 
     const { data: notifications = [] } = useNotifications();
     const markRead = useMarkRead();
@@ -62,7 +65,8 @@ export function NotificationBell() {
                 buttonRef.current?.focus();
             }
         }
-        if (open) {
+        // On phones the list is a full-screen page that closes itself.
+        if (open && !isMobile) {
             document.addEventListener('mousedown', handleClick);
             document.addEventListener('keydown', handleKeyDown);
         }
@@ -70,7 +74,7 @@ export function NotificationBell() {
             document.removeEventListener('mousedown', handleClick);
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [open]);
+    }, [open, isMobile]);
 
     function handleNotifClick(notif: NotificationItem) {
         if (!notif.is_read) {
@@ -86,6 +90,70 @@ export function NotificationBell() {
                 navigate({ to: target as any });
             }
         }
+    }
+
+    const list = notifications.length === 0 ? (
+        <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+            No notifications
+        </div>
+    ) : (
+        notifications.map((notif) => (
+            <button
+                key={notif.id}
+                className="flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left hover:bg-muted/50 last:border-0"
+                onClick={() => handleNotifClick(notif)}
+            >
+                {/* Unread dot */}
+                <span
+                    aria-hidden="true"
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        notif.is_read ? 'bg-transparent' : 'bg-primary'
+                    }`}
+                />
+                <div className="min-w-0 flex-1">
+                    <p className={`text-sm leading-snug ${notif.is_read ? 'text-muted-foreground' : 'font-medium text-foreground'}`}>
+                        {!notif.is_read && <span className="sr-only">Unread: </span>}
+                        {notif.title}
+                    </p>
+                    {notif.body && (
+                        <p className="mt-0.5 text-xs text-muted-foreground truncate">{notif.body}</p>
+                    )}
+                    <p className="mt-1 text-xs text-muted-foreground/70">
+                        {relativeTime(notif.created_at)}
+                    </p>
+                </div>
+            </button>
+        ))
+    );
+
+    if (isMobile) {
+        return (
+            <>
+                <Button variant="ghost" size="icon" className="relative rounded-full" onClick={() => setOpen(true)}
+                    aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
+                    <Bell className="size-5" />
+                    {unreadCount > 0 && (
+                        <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+                            {unreadCount > 99 ? '99+' : unreadCount}
+                        </span>
+                    )}
+                </Button>
+                <Dialog open={open} onOpenChange={setOpen}>
+                    <DialogContent phone="page">
+                        <DialogHeader>
+                            <DialogTitle>Notifications</DialogTitle>
+                            <DialogDescription>{unreadCount > 0 ? `${unreadCount} unread` : 'All read'}</DialogDescription>
+                        </DialogHeader>
+                        <div className="-mx-4 -mt-4 flex-1">{list}</div>
+                        {unreadCount > 0 && (
+                            <div className="phone-footer">
+                                <Button variant="outline" onClick={() => markAllRead.mutate()}>Mark all read</Button>
+                            </div>
+                        )}
+                    </DialogContent>
+                </Dialog>
+            </>
+        );
     }
 
     return (
@@ -130,39 +198,7 @@ export function NotificationBell() {
 
                 {/* List */}
                 <div className="max-h-80 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                        <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-                            No notifications
-                        </div>
-                    ) : (
-                        notifications.map((notif) => (
-                            <button
-                                key={notif.id}
-                                className="flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left hover:bg-muted/50 last:border-0"
-                                onClick={() => handleNotifClick(notif)}
-                            >
-                                {/* Unread dot */}
-                                <span
-                                    aria-hidden="true"
-                                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                                        notif.is_read ? 'bg-transparent' : 'bg-primary'
-                                    }`}
-                                />
-                                <div className="min-w-0 flex-1">
-                                    <p className={`text-sm leading-snug ${notif.is_read ? 'text-muted-foreground' : 'font-medium text-foreground'}`}>
-                                        {!notif.is_read && <span className="sr-only">Unread: </span>}
-                                        {notif.title}
-                                    </p>
-                                    {notif.body && (
-                                        <p className="mt-0.5 text-xs text-muted-foreground truncate">{notif.body}</p>
-                                    )}
-                                    <p className="mt-1 text-xs text-muted-foreground/70">
-                                        {relativeTime(notif.created_at)}
-                                    </p>
-                                </div>
-                            </button>
-                        ))
-                    )}
+                    {list}
                 </div>
             </div>
         </div>

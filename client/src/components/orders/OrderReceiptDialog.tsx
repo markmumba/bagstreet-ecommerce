@@ -5,6 +5,7 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -443,8 +444,8 @@ function ReceiptBody({ receipt }: { receipt: OrderReceiptResponse }) {
         </div>
 
         <div className="relative border-y border-dashed border-[#d7d7d2] px-7 py-6">
-          <div className="absolute -left-3 top-0 h-6 w-6 -translate-y-1/2 rounded-full bg-black/50 print:hidden" />
-          <div className="absolute -right-3 top-0 h-6 w-6 -translate-y-1/2 rounded-full bg-black/50 print:hidden" />
+          <div className="absolute -left-3 top-0 h-6 w-6 -translate-y-1/2 rounded-full bg-black/50 max-md:bg-background print:hidden" />
+          <div className="absolute -right-3 top-0 h-6 w-6 -translate-y-1/2 rounded-full bg-black/50 max-md:bg-background print:hidden" />
           <div className="space-y-5">
             {receipt.items.map((item, index) => {
               const variant = [item.variant_size, item.variant_color].filter(Boolean).join(' / ');
@@ -524,12 +525,15 @@ export function OrderReceiptDialog({ orderId, open, onOpenChange }: OrderReceipt
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[94vh] overflow-y-auto border-0 bg-transparent p-0 shadow-none sm:max-w-[460px]"
+        phone="page"
+        className="max-md:bg-background max-h-[94vh] overflow-y-auto border-0 bg-transparent p-0 shadow-none sm:max-w-[460px]"
       >
-        <DialogTitle className="sr-only">Payment receipt</DialogTitle>
-        <DialogDescription className="sr-only">
-          The receipt for this order, ready to print or save as a PDF.
-        </DialogDescription>
+        <DialogHeader className="md:sr-only">
+          <DialogTitle>Payment receipt</DialogTitle>
+          <DialogDescription>
+            Ready to print or save as a PDF.
+          </DialogDescription>
+        </DialogHeader>
 
         {isLoading && (
           <div
@@ -560,8 +564,8 @@ export function OrderReceiptDialog({ orderId, open, onOpenChange }: OrderReceipt
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-[420px] justify-end gap-2 pb-6 print:hidden">
-          <DialogClose asChild>
+        <div className="phone-footer mx-auto flex w-full max-w-[420px] justify-end gap-2 pb-6 print:hidden max-md:w-auto max-md:max-w-none">
+          <DialogClose asChild className="max-md:hidden">
             <Button variant="outline" className="bg-background">Close</Button>
           </DialogClose>
           {receipt && (

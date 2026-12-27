@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CategoryResponse } from 'shared';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,11 +26,12 @@ export function CategoryPairingsDialog({
   current: string[];
   onClose: () => void;
 }) {
+  const [dirty, setDirty] = useState(false);
   return (
-    <Dialog open={!!category} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog dirty={dirty} open={!!category} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent phone="page" className="sm:max-w-md">
         {category && (
-          <PairingsForm key={category.id} category={category} topLevel={topLevel} current={current} onClose={onClose} />
+          <PairingsForm key={category.id} category={category} topLevel={topLevel} current={current} onDirtyChange={setDirty} onClose={onClose} />
         )}
       </DialogContent>
     </Dialog>
@@ -38,14 +39,20 @@ export function CategoryPairingsDialog({
 }
 
 function PairingsForm({
-  category, topLevel, current, onClose,
+  category, topLevel, current, onDirtyChange, onClose,
 }: {
   category: CategoryResponse;
   topLevel: CategoryResponse[];
   current: string[];
+  onDirtyChange: (dirty: boolean) => void;
   onClose: () => void;
 }) {
   const [selected, setSelected] = useState<string[]>(current);
+  const dirty = selected.join() !== current.join();
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [error, setError] = useState('');
   const mutation = useSetCategoryPairings();
   const others = topLevel.filter((c) => c.id !== category.id);
@@ -95,7 +102,7 @@ function PairingsForm({
                   onChange={(e) => toggle(c.id, e.target.checked)}
                   className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
-                <label htmlFor={inputId} className="min-w-0 flex-1 truncate text-sm">{c.name}</label>
+                <label htmlFor={inputId} className="min-w-0 flex-1 truncate text-sm max-md:py-2 max-md:text-base">{c.name}</label>
                 {checked && (
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
                     <span className="sr-only">Priority </span>{position + 1}
@@ -110,7 +117,7 @@ function PairingsForm({
       <ErrorNotice>{error}</ErrorNotice>
 
       <DialogFooter>
-        <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
+        <Button variant="outline" className="max-md:hidden" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
         <Button onClick={save} disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Save'}</Button>
       </DialogFooter>
     </>

@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
   Sidebar,
@@ -13,46 +13,16 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { ChevronDown, LayoutDashboard, Tag, Package, ClipboardList, Users, LogOut, Settings, ShoppingBag, Truck, BadgePercent, Scale, ShieldCheck, Gift, MessageSquareText } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, ShoppingBag } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { useNotificationStream } from '@/hooks/useNotifications';
 import { USER_ROLE } from 'shared';
-import type { UserRole } from 'shared';
-
-type NavigationItem = {
-  title: string;
-  href: '/dashboard' | '/categories' | '/products' | '/orders' | '/gift-vouchers' | '/reviews' | '/reconciliation' | '/promotions' | '/shipping' | '/users' | '/compliance';
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  roles: UserRole[];
-};
-
-const navigation: NavigationItem[] = [
-  { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: [USER_ROLE.ADMIN] },
-  { title: 'Categories', href: '/categories', icon: Tag, roles: [USER_ROLE.ADMIN] },
-  { title: 'Products', href: '/products', icon: Package, roles: [USER_ROLE.ADMIN] },
-  { title: 'Orders', href: '/orders', icon: ClipboardList, roles: [USER_ROLE.ADMIN, USER_ROLE.MANAGER] },
-  { title: 'Gift vouchers', href: '/gift-vouchers', icon: Gift, roles: [USER_ROLE.ADMIN, USER_ROLE.MANAGER] },
-  { title: 'Reviews', href: '/reviews', icon: MessageSquareText, roles: [USER_ROLE.ADMIN] },
-  { title: 'Reconciliation', href: '/reconciliation', icon: Scale, roles: [USER_ROLE.ADMIN] },
-  { title: 'Promotions', href: '/promotions', icon: BadgePercent, roles: [USER_ROLE.ADMIN] },
-  { title: 'Shipping', href: '/shipping', icon: Truck, roles: [USER_ROLE.ADMIN] },
-  { title: 'Users', href: '/users', icon: Users, roles: [USER_ROLE.ADMIN] },
-  { title: 'Compliance', href: '/compliance', icon: ShieldCheck, roles: [USER_ROLE.ADMIN] },
-];
+import { useIsMobile } from '@/hooks/use-mobile';
+import { getInitials, isManagerPage, navigationFor } from './navigation';
+import { PhoneTabs } from './phone';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
-}
-
-function getInitials(name?: string, email?: string) {
-  const source = name?.trim() || email?.split('@')[0] || 'User';
-  const parts = source.split(/\s+/).filter(Boolean);
-
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-
-  return source.slice(0, 2).toUpperCase();
 }
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -63,6 +33,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
 
+  const isMobile = useIsMobile();
+
   useNotificationStream();
 
   useEffect(() => {
@@ -72,9 +44,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [isLoading, isAuthenticated, navigate]);
 
   const isManager = user?.role === USER_ROLE.MANAGER;
-  // Managers run the till: orders, walk-in sales and selling gift vouchers.
-  const isManagerAllowedPage = location.pathname === '/orders' || location.pathname === '/gift-vouchers';
-  const visibleNavigation = navigation.filter((item) => user?.role && item.roles.includes(user.role));
+  const isManagerAllowedPage = isManagerPage(location.pathname);
+  const visibleNavigation = navigationFor(user?.role);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && isManager && !isManagerAllowedPage) {
@@ -150,7 +121,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         Skip to content
       </a>
       <div className="flex min-h-screen w-full bg-background">
-        <Sidebar>
+        {/* Phones have a bottom bar and a header per page (PhoneHeader) instead. */}
+        {!isMobile && <Sidebar>
           <SidebarContent>
             {/* Brand */}
             <div className="border-b border-sidebar-border p-5">
@@ -187,12 +159,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
-        </Sidebar>
+        </Sidebar>}
 
         {/* Main Content */}
-        <main className="flex-1 flex flex-col min-w-0">
+        <main className="phone-screen flex-1 flex flex-col min-w-0">
           {/* Top Bar */}
-          <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+          {!isMobile && <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
             <div className="flex h-14 items-center gap-4 px-4 sm:px-6">
               <SidebarTrigger />
               <div className="flex-1" />
@@ -249,10 +221,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </div>
               </div>
             </div>
-          </header>
+          </header>}
 
           {/* Page Content */}
           <div id="main-content" tabIndex={-1} className="flex-1 outline-none">{children}</div>
+          {isMobile && <PhoneTabs />}
         </main>
       </div>
     </SidebarProvider>

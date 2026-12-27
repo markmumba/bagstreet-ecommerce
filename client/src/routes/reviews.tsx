@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { Star } from 'lucide-react';
 import { REVIEW_STATUS, type AdminReviewResponse, type ReviewStatus } from 'shared';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader } from '@/components/layout/phone';
 import { useListParams } from '@/hooks/useListParams';
 import { useAdminReviews, useApproveReview, useRejectReview, useReplyToReview, useReviewCounts } from '@/hooks/useReviews';
 import { Button } from '@/components/ui/button';
@@ -49,16 +50,17 @@ function ReviewsPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <PhoneHeader title="Reviews" />
+      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
         <div>
-          <h1 className="text-2xl font-semibold leading-tight">Reviews</h1>
+          <h1 className="text-2xl font-semibold leading-tight max-md:hidden">Reviews</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Check customer reviews before they show on the shop. Publish negative reviews too: don’t publish only for abuse, personal details or off-topic posts.
           </p>
         </div>
 
-        <section className="min-w-0 rounded-xl border bg-card">
-          <div className="flex flex-wrap gap-1 border-b px-4 py-3" role="group" aria-label="Show reviews">
+        <section className="min-w-0 rounded-xl border bg-card max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
+          <div className="flex flex-wrap gap-1 border-b px-4 py-3 max-md:grid max-md:grid-cols-[1fr_1fr_1.2fr] max-md:px-3" role="group" aria-label="Show reviews">
             {TABS.map((t) => (
               <Button key={t.status} size="sm" variant={status === t.status ? 'default' : 'ghost'} className="h-8"
                 aria-pressed={status === t.status} onClick={() => list.update({ status: t.status })}>

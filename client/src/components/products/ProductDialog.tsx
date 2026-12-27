@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import type { ProductResponse } from 'shared';
-import { ImageIcon, Plus, Star, X } from 'lucide-react';
+import { Boxes, ChevronRight, ImageIcon, Plus, Star, X } from 'lucide-react';
 import { useCreateProduct, useSetImageColors, useUpdateProduct, useUpdateProductForm } from '@/hooks/useProducts';
 import { useProductVariants } from '@/hooks/useVariants';
 import { useCategoryTree } from '@/hooks/useCategories';
 import type { CategoryTreeNode } from 'shared';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,8 @@ interface ProductDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   product?: Product | null;
+  /** Phones: goes on to the product's stock and sizes. */
+  onOpenStock: (product: Product) => void;
 }
 
 const maxImageSizeMb = 15;
@@ -44,7 +47,7 @@ function formatFileSize(size: number) {
   return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export function ProductDialog({ open, onOpenChange, product }: ProductDialogProps) {
+export function ProductDialog({ open, onOpenChange, product, onOpenStock }: ProductDialogProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -70,8 +73,16 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
   const changedPhotoColors = savedImages.filter((image) => (photoColors[image.id] ?? '') !== (image.color ?? ''));
 
   const isEditing = !!product;
+  const isMobile = useIsMobile();
   const savedCategoryId = product?.category_id?.toString() ?? '';
   const categoryChanged = categoryId !== savedCategoryId;
+  const dirty = name !== (product?.name ?? '')
+    || description !== (product?.description ?? '')
+    || price !== (product?.price.toString() ?? '')
+    || categoryChanged
+    || isActive !== (product?.is_active ?? true)
+    || imageFiles.length > 0
+    || changedPhotoColors.length > 0;
   const isLoading = createMutation.isPending || updateMutation.isPending || updateFormMutation.isPending || setImageColorsMutation.isPending;
 
   useEffect(() => {
@@ -226,7 +237,14 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
         formData.append('category_id', categoryId);
         formData.append('is_active', String(isActive));
         uploads.forEach((file) => formData.append('image_files', file));
-        await createMutation.mutateAsync(formData);
+        const created = await createMutation.mutateAsync(formData);
+        // A new product has no stock yet; on a phone, go straight on to adding it.
+        if (isMobile && created) {
+          resetForm();
+          onOpenChange(false);
+          onOpenStock(created);
+          return;
+        }
       }
 
       resetForm();
@@ -251,13 +269,13 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
       ? imageFiles.length === 1 ? 'Optimizing image…' : 'Optimizing images…'
       : 'Saving…'
     : isEditing
-      ? 'Update'
+      ? isMobile ? 'Save' : 'Update'
       : 'Create';
   const canAddImages = imageFiles.length < maxImageCount;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={onOpenChange} dirty={dirty}>
+      <DialogContent phone="page" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl">
             {isEditing ? 'Edit product' : 'Create product'}
@@ -270,7 +288,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1 max-md:gap-6">
             <div className="space-y-2">
               <Label htmlFor="name">
                 Name <span className="text-destructive">*</span>
@@ -349,6 +367,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
             <Input
               id="price"
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0"
               value={price}
@@ -358,6 +377,16 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
               disabled={isLoading}
             />
           </div>
+
+          {product && (
+            <button type="button" disabled={isLoading} onClick={() => onOpenStock(product)}
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left active:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden">
+              <Boxes className="size-5 text-muted-foreground" strokeWidth={1.6} />
+              <span className="flex-1 text-[15px] font-medium">Stock and sizes</span>
+              <span className="text-sm tabular-nums text-muted-foreground">{product.total_stock ?? product.stock} in stock</span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+            </button>
+          )}
 
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -463,6 +492,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
               <Button
                 type="button"
                 variant="outline"
+                className="max-md:h-12 max-md:flex-1"
                 onClick={() => imageInputRef.current?.click()}
                 disabled={isLoading || !canAddImages}
               >
@@ -501,7 +531,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
                     <button
                       type="button"
                       onClick={() => removeSelectedImage(index)}
-                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-muted-foreground shadow-sm transition hover:text-destructive"
+                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-muted-foreground shadow-sm transition hover:text-destructive max-md:size-10"
                       aria-label={`Remove ${file.name}`}
                       disabled={isLoading}
                     >
@@ -518,7 +548,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
                         type="button"
                         onClick={() => makePrimaryImage(index)}
                         aria-label={`Make photo ${index + 1} the main photo`}
-                        className="absolute left-1.5 top-1.5 rounded-md bg-background/95 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm reveal-on-hover hover:text-foreground"
+                        className="absolute left-1.5 top-1.5 rounded-md bg-background/95 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm reveal-on-hover hover:text-foreground max-md:min-h-10 max-md:px-2.5 max-md:text-xs"
                         disabled={isLoading}
                       >
                         Make main
@@ -539,7 +569,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
             {imageError && <p role="alert" className="text-xs text-destructive">{imageError}</p>}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 max-md:min-h-11">
             <input
               type="checkbox"
               id="isActive"
@@ -555,10 +585,11 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
 
           <ErrorNotice>{saveError}</ErrorNotice>
 
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="phone-footer flex justify-end gap-3 pt-4">
             <Button
               type="button"
               variant="outline"
+              className="max-md:hidden"
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >

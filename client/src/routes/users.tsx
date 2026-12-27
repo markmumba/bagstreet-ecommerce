@@ -9,6 +9,8 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneEmpty, PhoneFilterChoices, PhoneFilters, PhoneHeader, PhoneHeaderButton, PhoneList, PhoneListLoading, PhonePager, PhoneRow, PhoneRowMeta, PhoneSearch } from '@/components/layout/phone';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { UserDialog } from '@/components/users/UserDialog';
 import { useUsers, useDeleteUser } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
@@ -32,7 +34,7 @@ import {
 } from '@/components/ui/table';
 import { USER_ROLE } from 'shared';
 import type { UserResponse } from 'shared';
-import { Plus, Users } from 'lucide-react';
+import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/lib/toast';
@@ -87,6 +89,8 @@ function UsersPage() {
     }
   }, [currentUser, navigate]);
 
+  const handleCreate = () => { setEditingUser(null); setDialogOpen(true); };
+  const userCount = `${total} user${total === 1 ? '' : 's'}`;
   const handleEdit = (u: UserResponse) => {
     setEditingUser(u);
     setDialogOpen(true);
@@ -177,7 +181,52 @@ function UsersPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <PhoneHeader title="Users">
+        <PhoneHeaderButton label="New user" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+      </PhoneHeader>
+      <div className="flex flex-col gap-3 p-4 md:hidden">
+        <PhoneSearch value={search} onChange={setSearch} label="Search users by name or email" placeholder="Search name or email">
+          <PhoneFilters active={Number(Boolean(roleFilter)) + Number(Boolean(statusFilter))} onClear={() => list.update({ role: '', status: '' })} resultLabel={isLoading ? undefined : userCount}>
+            <PhoneFilterChoices label="Role" value={roleFilter} onChange={setRoleFilter} options={[
+              { value: '', label: 'All' }, { value: USER_ROLE.ADMIN, label: 'Admin' }, { value: USER_ROLE.MANAGER, label: 'Manager' }, { value: USER_ROLE.CUSTOMER, label: 'Customer' },
+            ]} />
+            <PhoneFilterChoices label="Status" value={statusFilter} onChange={setStatusFilter} options={[
+              { value: '', label: 'All' }, { value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' },
+            ]} />
+          </PhoneFilters>
+        </PhoneSearch>
+        {isLoading ? <PhoneListLoading /> : error ? (
+          <ErrorNotice>{errorMessage(error, 'Users could not be loaded. Refresh the page to try again.')}</ErrorNotice>
+        ) : users.length === 0 ? (
+          <PhoneEmpty icon={Users} title={hasFilters ? 'No users match' : 'No users yet'} hint={hasFilters ? 'Try a different search, or clear the filters.' : 'Invite a staff member to manage the admin.'}>
+            {hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button onClick={handleCreate}>Invite user</Button>}
+          </PhoneEmpty>
+        ) : (
+          <>
+            <p className="text-[13px] text-muted-foreground">{userCount}</p>
+            <PhoneList label="Users">
+              {users.map((u) => (
+                <PhoneRow key={u.id} title={u.full_name || u.email} onOpen={() => handleEdit(u)} menuLabel={u.full_name || u.email}
+                  menu={
+                    <>
+                      <DropdownMenuItem onSelect={() => handleEdit(u)}><Pencil />Edit</DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" disabled={deleteMutation.isPending} onSelect={() => handleDelete(u)}><Trash2 />Delete…</DropdownMenuItem>
+                    </>
+                  }>
+                  <PhoneRowMeta><span className="truncate">{u.email}</span></PhoneRowMeta>
+                  <span className="mt-1.5 flex gap-1.5">
+                    <Badge variant={u.role === USER_ROLE.ADMIN ? 'default' : 'neutral'}>{u.role.toLowerCase()}</Badge>
+                    {!u.is_active && <Badge variant="neutral">inactive</Badge>}
+                  </span>
+                </PhoneRow>
+              ))}
+            </PhoneList>
+            <PhonePager page={page} totalPages={totalPages} onPageChange={setPage} />
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-6 p-4 max-md:hidden sm:p-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold leading-tight">Users</h1>
@@ -235,7 +284,7 @@ function UsersPage() {
               <div className="ml-auto text-sm text-muted-foreground">
                 {total} user{total !== 1 ? 's' : ''}
               </div>
-              <Button onClick={() => { setEditingUser(null); setDialogOpen(true); }}>
+              <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4" />
                 New user
               </Button>
@@ -286,7 +335,7 @@ function UsersPage() {
                                 <p className="font-medium text-foreground">No users yet</p>
                                 <p className="mt-1 text-sm text-muted-foreground">Invite a staff member to manage the admin.</p>
                               </div>
-                              <Button onClick={() => { setEditingUser(null); setDialogOpen(true); }}>
+                              <Button onClick={handleCreate}>
                                 Invite user
                               </Button>
                             </>

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Scale, Upload } from 'lucide-react';
 import type { ReconciliationIssueKind, StatementIssueResponse, StatementReconciliationReport } from 'shared';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader } from '@/components/layout/phone';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -62,9 +63,10 @@ function ReconciliationPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <PhoneHeader title="Reconciliation" />
+      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+          <div className="max-md:hidden">
             <h1 className="flex items-center gap-2 text-2xl font-semibold leading-tight">
               <Scale className="h-6 w-6 text-muted-foreground" strokeWidth={1.7} />
               Reconciliation
@@ -73,7 +75,7 @@ function ReconciliationPage() {
               Check that orders, Paystack and your payment records agree.
             </p>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>label]:min-w-0">
             <label className="flex flex-col gap-1 text-xs font-medium">
               From
               <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
@@ -91,7 +93,7 @@ function ReconciliationPage() {
           </ErrorNotice>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {[
             ['Received', report?.totals.captured],
             ['Refunded', report?.totals.refunded],
@@ -222,7 +224,7 @@ function StatementImport() {
 
         {result && (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-4">
               {[
                 ['Rows', String(result.rows)],
                 ['Matched', String(result.matched)],

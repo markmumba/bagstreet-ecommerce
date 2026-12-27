@@ -5,6 +5,7 @@ import { Download, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { USER_ROLE, PRIVACY_REQUEST_KIND, PRIVACY_REQUEST_STATUS, ACCOUNTING_DATASET,
   type PrivacyRequest, type ComplianceIncident, type ProductEvidence, type ProductResponse, type AccountingExport } from 'shared';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader } from '@/components/layout/phone';
 import { useAuth } from '@/context/AuthContext';
 import { apiClient } from '@/services/api';
 import { Button } from '@/components/ui/button';
@@ -33,14 +34,14 @@ function CompliancePage() {
   const list = useListParams({ tab: 'Requests' });
   const tab = tabs.includes(String(list.params.tab)) ? String(list.params.tab) : 'Requests';
   const setTab = (next: string) => list.update({ tab: next });
-  return <DashboardLayout>{user?.role === USER_ROLE.ADMIN && <div className="space-y-6 p-4 sm:p-6">
-    <header><h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck className="h-6 w-6" />Compliance</h1></header>
-    <div role="tablist" aria-label="Compliance records" className="flex gap-1 overflow-x-auto border-b border-border">
+  return <DashboardLayout><PhoneHeader title="Compliance" />{user?.role === USER_ROLE.ADMIN && <div className="space-y-6 p-4 max-md:space-y-4 sm:p-6">
+    <header className="max-md:hidden"><h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck className="h-6 w-6" />Compliance</h1></header>
+    <div role="tablist" aria-label="Compliance records" className="flex gap-1 overflow-x-auto border-b border-border max-md:grid max-md:grid-cols-2 max-md:rounded-xl max-md:border-0 max-md:bg-muted max-md:p-1">
       {tabs.map((name, index) => <button key={name} id={`compliance-tab-${index}`} type="button" role="tab" aria-controls="compliance-panel" tabIndex={tab === name ? 0 : -1} aria-selected={tab === name} onClick={() => setTab(name)} onKeyDown={event => {
         const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
         if (next == null) return;
         event.preventDefault(); setTab(tabs[next]); document.getElementById(`compliance-tab-${next}`)?.focus();
-      }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm ${tab === name ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>{name}</button>)}
+      }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm max-md:rounded-lg max-md:border-0 ${tab === name ? 'max-md:bg-background max-md:shadow-sm' : ''} ${tab === name ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>{name}</button>)}
     </div>
     <div id="compliance-panel" role="tabpanel" aria-labelledby={`compliance-tab-${tabs.indexOf(tab)}`}>{tab === 'Requests' ? <PrivacyRequests /> : tab === 'Incidents' ? <Incidents /> : tab === 'Supplier evidence' ? <Evidence /> : <MonthlyRecords />}</div>
   </div>}</DashboardLayout>;
@@ -56,6 +57,7 @@ function PrivacyRequests() {
   const [verified, setVerified] = useState(false);
   const [erase, setErase] = useState(false);
   const [newRequest, setNewRequest] = useState(false);
+  const [typed, setTyped] = useState(false);
   const [feedback, setFeedback] = useState('');
   const change = useMutation({ mutationFn: async () => {
     if (!selected) return;
@@ -64,7 +66,7 @@ function PrivacyRequests() {
   }, onSuccess: () => { setSelected(null); setFeedback('Request updated.'); void qc.invalidateQueries({ queryKey: ['compliance','requests'] }); } });
   const create = useMutation({ mutationFn: async (form: FormData) => {
     return apiClient.post('/api/compliance/admin/requests', { email: form.get('email'), kind: form.get('kind'), details: form.get('details') });
-  }, onSuccess: () => { setNewRequest(false); void qc.invalidateQueries({ queryKey: ['compliance','requests'] }); } });
+  }, onSuccess: () => { setNewRequest(false); setTyped(false); void qc.invalidateQueries({ queryKey: ['compliance','requests'] }); } });
   const exported = useMutation({ mutationFn: async (request: PrivacyRequest) => {
     const data = await apiClient.get<unknown>(`/api/compliance/admin/requests/${request.id}/export`);
     download(`privacy-${request.id}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -79,7 +81,7 @@ function PrivacyRequests() {
       <div className="flex gap-2">{request.user_id && request.identity_verified_at && <Button size="icon" variant="outline" title="Export account-linked data" aria-label="Export account-linked data" onClick={() => exported.mutate(request)} disabled={exported.isPending}><Download className="h-4 w-4" /></Button>}{!['COMPLETED','REJECTED'].includes(request.status) && <Button variant="outline" onClick={() => { setSelected(request); setStatus('IN_PROGRESS'); setResolution(''); setVerified(false); setErase(false); change.reset(); }}>Review</Button>}</div>
     </li>)}</ul>}
     <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</Button><Button variant="outline" disabled={(rows.data?.length ?? 0) < 50} onClick={() => setPage(value => value + 1)}>Next</Button></div>
-    <Dialog open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent><DialogHeader><DialogTitle>Review privacy request</DialogTitle></DialogHeader>
+    <Dialog open={Boolean(selected)} dirty={resolution !== '' || verified || erase} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent phone="page"><DialogHeader><DialogTitle>Review privacy request</DialogTitle></DialogHeader>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); change.mutate(); }}>
         <p className="break-all text-sm">{selected?.email} - {selected?.kind.toLowerCase()}</p>
         <Field label="Status"><select className={input} value={status} onChange={event => setStatus(event.target.value as PrivacyRequest['status'])} disabled={erase}>{PRIVACY_REQUEST_STATUS.map(value => <option key={value} value={value}>{optionLabel(value)}</option>)}</select></Field>
@@ -87,12 +89,12 @@ function PrivacyRequests() {
         <Field label={erase ? 'Why financial/delivery records must be retained' : 'Action, verification evidence and decision'}><textarea className={`${input} min-h-28`} value={resolution} onChange={event => setResolution(event.target.value)} minLength={8} maxLength={2000} required /></Field>
         {selected?.kind === 'ERASURE' && selected.user_id && selected.identity_verified_at && <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={erase} onChange={event => setErase(event.target.checked)} className="mt-1" />Erase account credentials, profile, sessions and cart. This action cannot be undone. Order, payment and legally required evidence remain.</label>}
         {change.error && <p role="alert" className="text-sm text-destructive">{errorMessage(change.error)}</p>}
-        <Button type="submit" variant={erase ? 'destructive' : 'default'} disabled={change.isPending}>{erase ? <Trash2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}{change.isPending ? 'Saving…' : erase ? 'Erase account data' : 'Save decision'}</Button>
+        <div className="phone-footer md:contents"><Button type="submit" variant={erase ? 'destructive' : 'default'} disabled={change.isPending}>{erase ? <Trash2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}{change.isPending ? 'Saving…' : erase ? 'Erase account data' : 'Save decision'}</Button></div>
       </form>
     </DialogContent></Dialog>
-    <Dialog open={newRequest} onOpenChange={setNewRequest}><DialogContent><DialogHeader><DialogTitle>Record a guest privacy request</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={event => { event.preventDefault(); create.mutate(new FormData(event.currentTarget)); }}>
+    <Dialog open={newRequest} dirty={typed} onOpenChange={open => { setNewRequest(open); setTyped(false); }}><DialogContent phone="page"><DialogHeader><DialogTitle>Record a guest privacy request</DialogTitle></DialogHeader><form className="space-y-4" onInput={() => setTyped(true)} onSubmit={event => { event.preventDefault(); create.mutate(new FormData(event.currentTarget)); }}>
       <Field label="Requester email"><Input name="email" type="email" required /></Field><Field label="Request"><select name="kind" className={input}>{PRIVACY_REQUEST_KIND.map(kind => <option key={kind} value={kind}>{optionLabel(kind)}</option>)}</select></Field><Field label="Details"><textarea name="details" className={`${input} min-h-24`} required minLength={5} maxLength={2000} /></Field>
-      {create.error && <p role="alert" className="text-sm text-destructive">{errorMessage(create.error)}</p>}<Button type="submit" disabled={create.isPending}><Plus className="h-4 w-4" />Record request</Button>
+      {create.error && <p role="alert" className="text-sm text-destructive">{errorMessage(create.error)}</p>}<div className="phone-footer md:contents"><Button type="submit" disabled={create.isPending}><Plus className="h-4 w-4" />Record request</Button></div>
     </form></DialogContent></Dialog>
   </section>;
 }
@@ -107,6 +109,7 @@ function Incidents() {
   const qc = useQueryClient();
   const rows = useQuery({ queryKey: ['compliance','incidents'], queryFn: () => apiClient.get<ComplianceIncident[]>('/api/compliance/admin/incidents'), retry: false });
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(false);
   const [selected, setSelected] = useState<ComplianceIncident | null>(null);
   const save = useMutation({ mutationFn: async (form: FormData) => {
     if (selected) return apiClient.patch(`/api/compliance/admin/incidents/${selected.id}`, {
@@ -115,15 +118,15 @@ function Incidents() {
       customers_notified_at: form.get('customers') ? new Date(String(form.get('customers'))).toISOString() : null,
     });
     return apiClient.post('/api/compliance/admin/incidents', { title: form.get('title'), severity: form.get('severity'), aware_at: new Date(String(form.get('aware'))).toISOString(), summary: form.get('summary') });
-  }, onSuccess: () => { setOpen(false); setSelected(null); void qc.invalidateQueries({ queryKey: ['compliance','incidents'] }); } });
+  }, onSuccess: () => { setOpen(false); setTyped(false); setSelected(null); void qc.invalidateQueries({ queryKey: ['compliance','incidents'] }); } });
   const datetime = (value: string | null) => value ? new Date(Date.parse(value) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16) : '';
   return <section className="space-y-4"><div className="flex items-center justify-between gap-4"><h2 className="text-lg font-semibold">Incident register</h2><Button onClick={() => { setSelected(null); save.reset(); setOpen(true); }}><Plus className="h-4 w-4" />Record incident</Button></div>
     {rows.error && <p role="alert" className="text-sm text-destructive">{errorMessage(rows.error)}</p>}
     {rows.isLoading ? <p className="text-sm text-muted-foreground">Loading incidents…</p> : rows.data?.length === 0 ? <p className="py-8 text-sm text-muted-foreground">No incidents recorded.</p> : <ul className="divide-y divide-border">{rows.data?.map(row => <li key={row.id} className="flex flex-wrap justify-between gap-4 py-4"><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{row.title}</h3><p className="mt-1 text-sm">{row.severity.toLowerCase()} - {row.status.toLowerCase()}</p><p className="mt-2 text-xs text-muted-foreground">Aware: {localTime(row.aware_at)} - notification review: {localTime(row.review_due_at)}</p><p className="mt-1 text-sm">{row.notification_decision.replace(/_/g,' ').toLowerCase()}</p></div><Button variant="outline" onClick={() => { setSelected(row); save.reset(); setOpen(true); }}>Review</Button></li>)}</ul>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90svh] overflow-y-auto"><DialogHeader><DialogTitle>{selected ? 'Review incident' : 'Record incident'}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={event => { event.preventDefault(); save.mutate(new FormData(event.currentTarget)); }}>
+    <Dialog open={open} dirty={typed} onOpenChange={next => { setOpen(next); setTyped(false); }}><DialogContent phone="page" className="max-h-[90svh] overflow-y-auto"><DialogHeader><DialogTitle>{selected ? 'Review incident' : 'Record incident'}</DialogTitle></DialogHeader><form className="space-y-4" onInput={() => setTyped(true)} onSubmit={event => { event.preventDefault(); save.mutate(new FormData(event.currentTarget)); }}>
       {selected ? <><Field label="Status"><select className={input} name="status" defaultValue={selected.status}>{['OPEN','CONTAINED','CLOSED'].map(v => <option key={v} value={v}>{optionLabel(v)}</option>)}</select></Field><Field label="Notification decision"><select name="decision" className={input} defaultValue={selected.notification_decision}>{['PENDING','REQUIRED','NOT_REQUIRED'].map(v => <option key={v} value={v}>{optionLabel(v)}</option>)}</select></Field><Field label="Assessment, containment and evidence"><textarea name="reason" className={`${input} min-h-24`} defaultValue={selected.decision_reason ?? ''} required minLength={8} maxLength={2000} /></Field><Field label="Regulator notified at"><Input name="regulator" type="datetime-local" defaultValue={datetime(selected.regulator_notified_at)} /></Field><Field label="Customers notified at"><Input name="customers" type="datetime-local" defaultValue={datetime(selected.customers_notified_at)} /></Field></>
       : <><Field label="Incident title"><Input name="title" required minLength={5} maxLength={200} /></Field><Field label="Severity"><select name="severity" className={input}>{['LOW','MEDIUM','HIGH','CRITICAL'].map(v => <option key={v} value={v}>{optionLabel(v)}</option>)}</select></Field><Field label="Time first aware"><Input name="aware" type="datetime-local" required /></Field><Field label="Summary and containment"><textarea name="summary" className={`${input} min-h-24`} required minLength={8} maxLength={2000} /></Field></>}
-      {save.error && <p role="alert" className="text-sm text-destructive">{errorMessage(save.error)}</p>}<Button type="submit" disabled={save.isPending}><Save className="h-4 w-4" />{save.isPending ? 'Saving…' : 'Save incident'}</Button>
+      {save.error && <p role="alert" className="text-sm text-destructive">{errorMessage(save.error)}</p>}<div className="phone-footer md:contents"><Button type="submit" disabled={save.isPending}><Save className="h-4 w-4" />{save.isPending ? 'Saving…' : 'Save incident'}</Button></div>
     </form></DialogContent></Dialog>
   </section>;
 }

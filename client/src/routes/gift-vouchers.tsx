@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { GIFT_VOUCHER_STATUS, USER_ROLE, type GiftVoucherStatus, type IssuedGiftVoucherResponse } from 'shared';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneFilterChoices, PhoneFilters, PhoneFormPage, PhoneHeader, PhoneHeaderButton, PhoneList, PhoneListLoading, PhonePager, PhoneRow, PhoneRowMeta, PhoneSearch } from '@/components/layout/phone';
+import { Plus, ScanSearch } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useGiftVoucherSummary, useGiftVouchers } from '@/hooks/useGiftVouchers';
 import { useListParams } from '@/hooks/useListParams';
@@ -30,6 +32,10 @@ function GiftVouchersPage() {
   const status = (list.params.status || undefined) as GiftVoucherStatus | undefined;
   const setStatus = (next: GiftVoucherStatus | undefined) => list.update({ status: next ?? '' });
   const [issued, setIssued] = useState<IssuedGiftVoucherResponse | null>(null);
+  // Phones: selling and checking a voucher are pages of their own.
+  const [selling, setSelling] = useState(false);
+  const [saleDirty, setSaleDirty] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error } = useGiftVouchers({ page, limit: LIMIT, status, search: debouncedSearch || undefined });
@@ -40,14 +46,18 @@ function GiftVouchersPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div>
+      <PhoneHeader title="Gift vouchers">
+        <PhoneHeaderButton label="Check a voucher" onClick={() => setChecking(true)}><ScanSearch /></PhoneHeaderButton>
+        <PhoneHeaderButton label="Sell a gift voucher" onClick={() => setSelling(true)}><Plus /></PhoneHeaderButton>
+      </PhoneHeader>
+      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
+        <div className="max-md:hidden">
           <h1 className="text-2xl font-semibold leading-tight">Gift vouchers</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sell vouchers at the till, check balances, and see what is still owed</p>
         </div>
 
         {isAdmin && summary && (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Owed to holders" value={kes(summary.liability)} hint="Unspent on live vouchers: taken, not yet earned" />
             <Stat label="Sold" value={kes(summary.sold)} hint={`${summary.counts.active} active · ${summary.counts.used} used up`} />
             <Stat label="Spent on orders" value={kes(summary.redeemed)} hint="Counts as revenue when spent" />
@@ -55,13 +65,49 @@ function GiftVouchersPage() {
           </div>
         )}
 
-        <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-          <div className="space-y-6">
-            <IssueVoucherForm onIssued={setIssued} />
-            <CheckBalanceCard onOpen={setOpenId} />
+        <div className="grid gap-6 max-md:contents xl:grid-cols-[420px_1fr]">
+          <div className="space-y-6 max-md:contents">
+            <PhoneFormPage open={selling} onOpenChange={setSelling} dirty={saleDirty} title="Sell a gift voucher" description="Take payment first, then issue it">
+              <IssueVoucherForm onIssued={(voucher) => { setSelling(false); setIssued(voucher); }} onDirtyChange={setSaleDirty} />
+            </PhoneFormPage>
+            <PhoneFormPage open={checking} onOpenChange={setChecking} title="Check a voucher" description="See what’s left on a customer’s voucher">
+              <CheckBalanceCard onOpen={setOpenId} />
+            </PhoneFormPage>
           </div>
 
-          <section className="rounded-xl border bg-card">
+          <div className="flex flex-col gap-3 md:hidden">
+            <PhoneSearch value={search} onChange={setSearch} label="Search vouchers" placeholder="Last 4, name, phone">
+              <PhoneFilters active={Number(Boolean(status))} onClear={() => list.update({ status: '' })} resultLabel={data ? `${data.total} voucher${data.total === 1 ? '' : 's'}` : undefined}>
+                <PhoneFilterChoices label="Status" value={status ?? ''} onChange={(next) => setStatus(next || undefined)}
+                  options={[{ value: '' as const, label: 'All' }, ...Object.values(GIFT_VOUCHER_STATUS).map((value) => ({ value, label: STATUS_LABELS[value].label }))]} />
+              </PhoneFilters>
+            </PhoneSearch>
+            {isLoading && <PhoneListLoading />}
+            {isError && <ErrorNotice>{errorMessage(error, 'Vouchers couldn’t be loaded. Check your connection, then refresh the page.')}</ErrorNotice>}
+            {!isLoading && !isError && vouchers.length === 0 && (
+              <p className="py-10 text-center text-sm text-muted-foreground">{filtered ? 'No vouchers match.' : 'No vouchers yet. Tap + to sell one.'}</p>
+            )}
+            {vouchers.length > 0 && (
+              <PhoneList label="Vouchers">
+                {vouchers.map((voucher) => (
+                  <PhoneRow key={voucher.id} onOpen={() => setOpenId(voucher.id)} end={kes(voucher.balance)}
+                    title={voucher.recipient_name ? `For ${voucher.recipient_name}` : `Voucher ····${voucher.code_last4}`}>
+                    <PhoneRowMeta className="justify-between">
+                      <span className="truncate">{voucher.recipient_name && `····${voucher.code_last4} · `}Valid until {formatDate(voucher.expires_at)}</span>
+                      <span className="shrink-0 tabular-nums">of {kes(voucher.initial_amount)}</span>
+                    </PhoneRowMeta>
+                    <span className="mt-1.5 flex gap-1.5">
+                      <Badge variant={STATUS_LABELS[voucher.status].variant}>{STATUS_LABELS[voucher.status].label}</Badge>
+                      {voucher.held > 0 && <Badge variant="warning">{kes(voucher.held)} held</Badge>}
+                    </span>
+                  </PhoneRow>
+                ))}
+              </PhoneList>
+            )}
+            <PhonePager page={page} totalPages={totalPages} onPageChange={setPage} />
+          </div>
+
+          <section className="rounded-xl border bg-card max-md:hidden">
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <h2 className="mr-auto text-sm font-semibold">Vouchers</h2>
               <Input type="search" aria-label="Search vouchers" value={search} onChange={(e) => setSearch(e.target.value)}
@@ -135,9 +181,9 @@ function GiftVouchersPage() {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-xl border bg-card p-4 max-md:p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums max-md:text-lg">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </div>
   );

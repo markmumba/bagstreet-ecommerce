@@ -23,6 +23,8 @@ export function useListParams<T extends Record<string, ParamValue>>(defaults: T)
     navigate({
       to: '.',
       replace: true,
+      // Keeps the phone's Back button in step while a filter sheet is open.
+      state: true,
       search: (prev: Record<string, unknown>) => {
         const next: Record<string, unknown> = { ...prev, ...patch };
         if (resetsPage && !('page' in patch)) delete next.page;

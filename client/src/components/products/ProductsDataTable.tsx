@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PhoneList, PhoneListLoading, PhoneRow, PhoneRowMeta } from '@/components/layout/phone';
 
 type Product = ProductResponse;
 
@@ -38,6 +39,8 @@ interface ProductsDataTableProps {
   isFiltered: boolean;
   onClearFilters: () => void;
   onCreateNew: () => void;
+  /** Phones: tapping a row picks it instead of opening it. */
+  selecting: boolean;
 }
 
 const LOADING_ROWS = 6;
@@ -54,6 +57,7 @@ export function ProductsDataTable({
   isFiltered,
   onClearFilters,
   onCreateNew,
+  selecting,
 }: ProductsDataTableProps) {
   const allSelected = products.length > 0 && products.every((p) => selectedIds.has(p.id));
   const someSelected = !allSelected && products.some((p) => selectedIds.has(p.id));
@@ -81,8 +85,39 @@ export function ProductsDataTable({
 
   return (
     <>
-      {/* Phone and tablet: one card per product */}
-      <div className="space-y-2 lg:hidden">
+      {/* Phone */}
+      {isLoading ? <PhoneListLoading /> : products.length === 0 ? <div className="md:hidden">{empty}</div> : (
+        <PhoneList label="Products">
+          {products.map((product) => (
+            <PhoneRow
+              key={product.id}
+              title={product.name}
+              image={<ProductPhoto product={product} size="lg" />}
+              end={formatMoney(product.sale_price ?? product.price)}
+              selected={selecting && selectedIds.has(product.id)}
+              leading={selecting && (
+                <label className="flex w-12 items-center justify-center">
+                  <SelectBox checked={selectedIds.has(product.id)} onChange={() => toggleOne(product.id)} label={`Select ${product.name}`} />
+                </label>
+              )}
+              onOpen={() => (selecting ? toggleOne(product.id) : actions.edit(product))}
+              menuLabel={product.name}
+              menu={!selecting && <MenuItems product={product} actions={actions} />}
+            >
+              <PhoneRowMeta className="justify-between">
+                <PhoneStock product={product} />
+                {product.sale_price != null && <span className="shrink-0 tabular-nums line-through">{formatMoney(product.price)}</span>}
+              </PhoneRowMeta>
+              {(product.is_featured || product.sale_price != null || !product.is_active) && (
+                <span className="mt-1 flex gap-1.5"><ProductLabels product={product} /></span>
+              )}
+            </PhoneRow>
+          ))}
+        </PhoneList>
+      )}
+
+      {/* Tablet: one card per product */}
+      <div className="space-y-2 max-md:hidden lg:hidden">
         {isLoading
           ? Array.from({ length: LOADING_ROWS }, (_, i) => <div key={i} className="skeleton h-[88px] rounded-xl" />)
           : products.length === 0
@@ -212,25 +247,9 @@ function SelectBox({ checked, indeterminate, onChange, label, disabled }: {
 
 /** Photo, name (opens the editor), SKU, and labels only for what's out of the ordinary. */
 function ProductIdentity({ product, onOpen, size = 'md' }: { product: Product; onOpen: (p: Product) => void; size?: 'md' | 'lg' }) {
-  const onSale = product.sale_price != null;
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <div className={cn('shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border', size === 'lg' ? 'h-14 w-14' : 'h-10 w-10')}>
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt=""
-            width={size === 'lg' ? 56 : 40}
-            height={size === 'lg' ? 56 : 40}
-            loading="lazy"
-            className={cn('h-full w-full object-cover', !product.is_active && 'opacity-50 grayscale')}
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            <ImageIcon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          </div>
-        )}
-      </div>
+      <ProductPhoto product={product} size={size} />
       <div className="min-w-0">
         <button
           type="button"
@@ -241,13 +260,42 @@ function ProductIdentity({ product, onOpen, size = 'md' }: { product: Product; o
           {product.name}
         </button>
         <div className="mt-1 flex min-w-0 items-center gap-1.5">
-          {product.is_featured && <Label tone="featured"><Star className="h-3 w-3 fill-current" aria-hidden="true" />Featured</Label>}
-          {onSale && <Label tone="sale">Sale</Label>}
-          {!product.is_active && <Label tone="hidden">Hidden</Label>}
+          <ProductLabels product={product} />
           <span className="truncate font-mono text-[11px] text-muted-foreground">{product.sku}</span>
         </div>
       </div>
     </div>
+  );
+}
+
+function ProductPhoto({ product, size }: { product: Product; size: 'md' | 'lg' }) {
+  return (
+    <div className={cn('shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border', size === 'lg' ? 'h-14 w-14' : 'h-10 w-10')}>
+      {product.image_url ? (
+        <img
+          src={product.image_url}
+          alt=""
+          width={size === 'lg' ? 56 : 40}
+          height={size === 'lg' ? 56 : 40}
+          loading="lazy"
+          className={cn('h-full w-full object-cover', !product.is_active && 'opacity-50 grayscale')}
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+          <ImageIcon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProductLabels({ product }: { product: Product }) {
+  return (
+    <>
+      {product.is_featured && <Label tone="featured"><Star className="h-3 w-3 fill-current" aria-hidden="true" />Featured</Label>}
+      {product.sale_price != null && <Label tone="sale">Sale</Label>}
+      {!product.is_active && <Label tone="hidden">Hidden</Label>}
+    </>
   );
 }
 
@@ -277,8 +325,8 @@ function PriceValue({ product, inline }: { product: Product; inline?: boolean })
   );
 }
 
-/** The total in plain text; a note only when some size needs restocking. Opens stock and sizes. */
-function StockValue({ product, onOpen, inline }: { product: Product; onOpen: (p: Product) => void; inline?: boolean }) {
+/** Total stock, and a note only when something needs restocking. */
+function stockOf(product: Product) {
   const total = product.total_stock ?? product.stock;
   const soldOut = product.out_of_stock_variant_count ?? 0;
   const low = product.low_stock_variant_count ?? 0;
@@ -289,6 +337,25 @@ function StockValue({ product, onOpen, inline }: { product: Product; onOpen: (p:
     : low > 0
     ? { text: `${low} size${low === 1 ? '' : 's'} low`, tone: 'warning' }
     : null;
+  return { total, note };
+}
+
+const noteColor = (tone: string) => (tone === 'danger' ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-warning-text)]');
+
+/** Stock on a phone row: the row opens the product, so this is plain text. */
+function PhoneStock({ product }: { product: Product }) {
+  const { total, note } = stockOf(product);
+  return (
+    <span className="truncate">
+      {total > 0 && <span className="tabular-nums">{total} in stock</span>}
+      {note && <span className={cn('font-medium', noteColor(note.tone))}>{total > 0 && ' · '}{note.text}</span>}
+    </span>
+  );
+}
+
+/** The total in plain text; a note only when some size needs restocking. Opens stock and sizes. */
+function StockValue({ product, onOpen, inline }: { product: Product; onOpen: (p: Product) => void; inline?: boolean }) {
+  const { total, note } = stockOf(product);
 
   return (
     <button
@@ -299,7 +366,7 @@ function StockValue({ product, onOpen, inline }: { product: Product; onOpen: (p:
     >
       <span className="font-medium tabular-nums">{total}{inline && <span className="font-normal text-muted-foreground"> in stock</span>}</span>
       {note && (
-        <span className={cn('text-[11px] font-medium', note.tone === 'danger' ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-warning-text)]')}>
+        <span className={cn('text-[11px] font-medium', noteColor(note.tone))}>
           {note.text}
         </span>
       )}
@@ -316,21 +383,29 @@ function RowMenu({ product, actions }: { product: Product; actions: ProductRowAc
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.openStock(product)}><Boxes />Stock and sizes</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => actions.toggleFeatured(product)}>
-          {product.is_featured ? <><StarOff />Remove from featured</> : <><Star />Feature on homepage</>}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.toggleVisible(product)}>
-          {product.is_active ? <><EyeOff />Hide from shop</> : <><Eye />Show in shop</>}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.copySku(product)}><Copy />Copy SKU</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
+        <MenuItems product={product} actions={actions} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
+  return (
+    <>
+      <DropdownMenuItem onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => actions.openStock(product)}><Boxes />Stock and sizes</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => actions.toggleFeatured(product)}>
+        {product.is_featured ? <><StarOff />Remove from featured</> : <><Star />Feature on homepage</>}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => actions.toggleVisible(product)}>
+        {product.is_active ? <><EyeOff />Hide from shop</> : <><Eye />Show in shop</>}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => actions.copySku(product)}><Copy />Copy SKU</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BellRing, Mail, Shield, UserRound } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader } from '@/components/layout/phone';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,8 +65,9 @@ function SettingsPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div>
+      <PhoneHeader title="Settings" />
+      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
+        <div className="max-md:hidden">
           <h1 className="text-2xl font-semibold leading-tight">Settings</h1>
           <p className="mt-1 text-sm text-muted-foreground">Manage account and shop operations</p>
         </div>
@@ -92,7 +94,7 @@ function SettingsPage() {
                 aria-label="Toggle order handover alerts"
                 onClick={() => setHandoverEnabled((enabled) => !enabled)}
                 disabled={handoverLoading || updateHandover.isPending}
-                className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 ${
+                className={`relative max-md:before:absolute max-md:before:-inset-2.5 max-md:before:content-[''] h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 ${
                   handoverEnabled ? 'border-primary bg-primary' : 'border-border bg-muted'
                 }`}
               >
@@ -168,7 +170,7 @@ function SettingsPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 max-md:hidden sm:grid-cols-3">
               <div className="rounded-xl border border-border p-4">
                 <UserRound className="mb-3 h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Name</p>

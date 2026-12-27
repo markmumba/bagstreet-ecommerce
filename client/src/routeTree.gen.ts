@@ -18,6 +18,7 @@ import { Route as ReconciliationRouteImport } from './routes/reconciliation'
 import { Route as PromotionsRouteImport } from './routes/promotions'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as MoreRouteImport } from './routes/more'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as GiftVouchersRouteImport } from './routes/gift-vouchers'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -72,6 +73,11 @@ const OrdersRoute = OrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MoreRoute = MoreRouteImport.update({
+  id: '/more',
+  path: '/more',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/gift-vouchers': typeof GiftVouchersRoute
   '/login': typeof LoginRoute
+  '/more': typeof MoreRoute
   '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/gift-vouchers': typeof GiftVouchersRoute
   '/login': typeof LoginRoute
+  '/more': typeof MoreRoute
   '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/gift-vouchers': typeof GiftVouchersRoute
   '/login': typeof LoginRoute
+  '/more': typeof MoreRoute
   '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
@@ -182,6 +191,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/gift-vouchers'
     | '/login'
+    | '/more'
     | '/orders'
     | '/products'
     | '/promotions'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/gift-vouchers'
     | '/login'
+    | '/more'
     | '/orders'
     | '/products'
     | '/promotions'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/gift-vouchers'
     | '/login'
+    | '/more'
     | '/orders'
     | '/products'
     | '/promotions'
@@ -240,6 +252,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GiftVouchersRoute: typeof GiftVouchersRoute
   LoginRoute: typeof LoginRoute
+  MoreRoute: typeof MoreRoute
   OrdersRoute: typeof OrdersRoute
   ProductsRoute: typeof ProductsRoute
   PromotionsRoute: typeof PromotionsRoute
@@ -316,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/more': {
+      id: '/more'
+      path: '/more'
+      fullPath: '/more'
+      preLoaderRoute: typeof MoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -384,6 +404,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   GiftVouchersRoute: GiftVouchersRoute,
   LoginRoute: LoginRoute,
+  MoreRoute: MoreRoute,
   OrdersRoute: OrdersRoute,
   ProductsRoute: ProductsRoute,
   PromotionsRoute: PromotionsRoute,

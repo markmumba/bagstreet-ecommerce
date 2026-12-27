@@ -56,6 +56,11 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
     }
   }, [open, user]);
 
+  const dirty = fullName !== (user?.full_name ?? '')
+    || (!isEditing && email !== '')
+    || role !== (user?.role ?? USER_ROLE.MANAGER)
+    || isActive !== (user && !user.is_active ? 'false' : 'true');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -84,8 +89,8 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
+    <Dialog open={open} onOpenChange={onOpenChange} dirty={dirty}>
+      <DialogContent phone="page" className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit User' : 'Create Staff User'}</DialogTitle>
           <DialogDescription>
@@ -157,8 +162,8 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
             </p>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+          <div className="phone-footer flex justify-end gap-3 pt-2">
+            <Button type="button" variant="outline" className="max-md:hidden" onClick={() => onOpenChange(false)} disabled={isPending}>
               Cancel
             </Button>
             <Button type="submit" disabled={isPending || !fullName.trim()}>

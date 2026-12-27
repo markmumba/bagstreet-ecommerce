@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { VOUCHER_SALE_PAYMENT_METHOD, type IssuedGiftVoucherResponse, type VoucherSalePaymentMethod } from 'shared';
 import { useIssueGiftVoucher } from '@/hooks/useGiftVouchers';
 import { Button } from '@/components/ui/button';
@@ -13,10 +13,18 @@ const QUICK_AMOUNTS = [2000, 5000, 10000, 20000];
 const EMPTY = { amount: '', method: VOUCHER_SALE_PAYMENT_METHOD.CASH as VoucherSalePaymentMethod, reference: '', purchaser: '', recipient: '', phone: '', email: '', message: '' };
 
 /** Selling a voucher at the till, once the customer has paid for it. */
-export function IssueVoucherForm({ onIssued }: { onIssued: (voucher: IssuedGiftVoucherResponse) => void }) {
+export function IssueVoucherForm({ onIssued, onDirtyChange }: {
+  onIssued: (voucher: IssuedGiftVoucherResponse) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const issue = useIssueGiftVoucher();
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
+  const dirty = JSON.stringify(form) !== JSON.stringify(EMPTY);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
   const amount = Number(form.amount);
@@ -44,10 +52,10 @@ export function IssueVoucherForm({ onIssued }: { onIssued: (voucher: IssuedGiftV
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-card p-4">
-      <h2 className="text-sm font-semibold">Sell a gift voucher</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Take payment first, then issue it. Valid for 1 year.</p>
-      <div className="mt-4 grid gap-3">
+    <form onSubmit={submit} className="phone-form-card rounded-xl border bg-card p-4">
+      <h2 className="text-sm font-semibold max-md:hidden">Sell a gift voucher</h2>
+      <p className="mt-1 text-xs text-muted-foreground max-md:hidden">Take payment first, then issue it. Valid for 1 year.</p>
+      <div className="mt-4 grid gap-3 max-md:mt-0 max-md:flex max-md:flex-1 max-md:flex-col max-md:gap-5">
         <div className="space-y-2">
           <Label htmlFor="voucher-amount">Amount (KES)</Label>
           <Input id="voucher-amount" type="number" inputMode="numeric" min={100} max={200000} step={1}
@@ -108,9 +116,11 @@ export function IssueVoucherForm({ onIssued }: { onIssued: (voucher: IssuedGiftV
           <Textarea id="voucher-message" rows={2} value={form.message} onChange={set('message')} placeholder="Optional" maxLength={300} />
         </div>
         <ErrorNotice>{error}</ErrorNotice>
-        <Button type="submit" disabled={!amountValid || issue.isPending}>
-          {issue.isPending ? 'Issuing…' : amountValid ? `Issue ${kes(amount)} voucher` : 'Issue voucher'}
-        </Button>
+        <div className="phone-footer md:contents">
+          <Button type="submit" disabled={!amountValid || issue.isPending}>
+            {issue.isPending ? 'Issuing…' : amountValid ? `Issue ${kes(amount)} voucher` : 'Issue voucher'}
+          </Button>
+        </div>
       </div>
     </form>
   );

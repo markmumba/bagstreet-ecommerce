@@ -5,11 +5,14 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useOverlayHistory } from "@/lib/overlay-history"
 
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  const [open, setOpen] = React.useState(false)
+  useOverlayHistory(open, () => setOpen(false))
+  return <SelectPrimitive.Root data-slot="select" open={open} onOpenChange={setOpen} {...props} />
 }
 
 function SelectGroup({
@@ -93,7 +96,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "ui-popover bg-popover text-popover-foreground relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl border shadow-[var(--shadow-dropdown)]",
+          "ui-popover phone-choices bg-popover text-popover-foreground relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl border shadow-[var(--shadow-dropdown)]",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className

@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { WandSparkles } from 'lucide-react';
+import { ChevronRight, Plus, Truck, WandSparkles } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneFormPage, PhoneHeader, PhoneHeaderButton } from '@/components/layout/phone';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -62,6 +63,8 @@ function PromotionsPage() {
     expires_at: '',
     requires_account: true,
   });
+  // Phones: each form is a page of its own.
+  const [phoneForm, setPhoneForm] = useState<'code' | 'threshold' | null>(null);
   const [thresholdInput, setThresholdInput] = useState('');
   const [discountError, setDiscountError] = useState('');
   const [thresholdError, setThresholdError] = useState('');
@@ -85,6 +88,7 @@ function PromotionsPage() {
         requires_account: form.requires_account,
       });
       setForm({ code: '', value: '', min_order_amount: '0', usage_limit: '', expires_at: '', requires_account: true });
+      setPhoneForm(null);
     } catch (err) {
       setDiscountError(errorMessage(err, 'Could not create the code. Check the details and try again.'));
     }
@@ -96,6 +100,7 @@ function PromotionsPage() {
     try {
       await updateThreshold.mutateAsync(Number(thresholdInput || 0));
       setThresholdInput('');
+      setPhoneForm(null);
     } catch (err) {
       setThresholdError(errorMessage(err, 'Could not save the threshold. Check your connection and try again.'));
     }
@@ -103,17 +108,29 @@ function PromotionsPage() {
 
   return (
     <DashboardLayout>
+      <PhoneHeader title="Promotions">
+        <PhoneHeaderButton label="New promo code" onClick={() => setPhoneForm('code')}><Plus /></PhoneHeaderButton>
+      </PhoneHeader>
       <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div>
+        <button type="button" onClick={() => setPhoneForm('threshold')}
+          className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 text-left active:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden">
+          <Truck className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
+          <span className="flex-1 text-[15px] font-medium">Free delivery</span>
+          <span className="text-sm text-muted-foreground">{threshold > 0 ? `From ${formatPrice(threshold)}` : 'Off'}</span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+        </button>
+        <div className="max-md:hidden">
           <h1 className="text-2xl font-semibold leading-tight">Promotions</h1>
           <p className="mt-1 text-sm text-muted-foreground">Manage discount codes, free delivery, and flash sales</p>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-          <div className="space-y-6">
-            <form onSubmit={submitDiscount} className="rounded-xl border bg-card p-4">
-              <h2 className="text-sm font-semibold">Create promo code</h2>
-              <div className="mt-4 grid gap-3">
+        <div className="grid gap-6 max-md:contents xl:grid-cols-[420px_1fr]">
+          <div className="space-y-6 max-md:contents">
+            <PhoneFormPage open={phoneForm === 'code'} onOpenChange={(open) => { if (!open) setPhoneForm(null); }} title="New promo code"
+              dirty={Boolean(form.code || form.value || form.usage_limit || form.expires_at) || form.min_order_amount !== '0' || !form.requires_account}>
+            <form onSubmit={submitDiscount} className="phone-form-card rounded-xl border bg-card p-4">
+              <h2 className="text-sm font-semibold max-md:hidden">Create promo code</h2>
+              <div className="mt-4 grid gap-3 max-md:mt-0 max-md:flex max-md:flex-1 max-md:flex-col max-md:gap-5">
                 <div className="space-y-1.5">
                   <Label htmlFor="promo-code">Code</Label>
                   <div className="flex gap-2">
@@ -206,14 +223,18 @@ function PromotionsPage() {
                   </span>
                 </label>
                 <ErrorNotice>{discountError}</ErrorNotice>
-                <Button type="submit" disabled={createDiscount.isPending}>
-                  {createDiscount.isPending ? 'Creating…' : 'Create code'}
-                </Button>
+                <div className="phone-footer md:contents">
+                  <Button type="submit" disabled={createDiscount.isPending}>
+                    {createDiscount.isPending ? 'Creating…' : 'Create code'}
+                  </Button>
+                </div>
               </div>
             </form>
+            </PhoneFormPage>
 
-            <form onSubmit={submitThreshold} className="rounded-xl border bg-card p-4">
-              <h2 className="text-sm font-semibold">Free delivery threshold</h2>
+            <PhoneFormPage open={phoneForm === 'threshold'} onOpenChange={(open) => { if (!open) setPhoneForm(null); }} title="Free delivery" dirty={thresholdInput !== ''}>
+            <form onSubmit={submitThreshold} className="phone-form-card rounded-xl border bg-card p-4">
+              <h2 className="text-sm font-semibold max-md:hidden">Free delivery threshold</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Current: {threshold > 0 ? formatPrice(threshold) : 'Disabled'}
               </p>
@@ -240,10 +261,11 @@ function PromotionsPage() {
               </div>
               <ErrorNotice className="mt-3">{thresholdError}</ErrorNotice>
             </form>
+            </PhoneFormPage>
           </div>
 
           <div className="space-y-6">
-            <section className="rounded-xl border bg-card">
+            <section className="rounded-xl border bg-card max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
               <div className="border-b px-4 py-3">
                 <h2 className="text-sm font-semibold">Promo codes</h2>
               </div>
@@ -253,7 +275,7 @@ function PromotionsPage() {
                   <p className="p-4 text-sm text-muted-foreground">No promo codes yet.</p>
                 )}
                 {discounts.map((discount) => (
-                  <div key={discount.id} className="grid gap-3 p-4 md:grid-cols-[1fr_auto] md:items-center">
+                  <div key={discount.id} className="grid gap-3 p-4 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center md:grid-cols-[1fr_auto] md:items-center">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold">{discount.code}</span>
@@ -289,14 +311,14 @@ function PromotionsPage() {
               </div>
             </section>
 
-            <section className="rounded-xl border bg-card">
+            <section className="rounded-xl border bg-card max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
               <div className="border-b px-4 py-3">
                 <h2 className="text-sm font-semibold">Active flash sales</h2>
               </div>
               <div className="divide-y">
                 {sales.length === 0 && <p className="p-4 text-sm text-muted-foreground">No products are currently on sale.</p>}
                 {sales.map((product) => (
-                  <div key={product.id} className="grid gap-3 p-4 md:grid-cols-[1fr_auto] md:items-center">
+                  <div key={product.id} className="grid gap-3 p-4 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center md:grid-cols-[1fr_auto] md:items-center">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{product.name}</span>

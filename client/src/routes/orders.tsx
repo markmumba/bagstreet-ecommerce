@@ -9,6 +9,8 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneFilterChoices, PhoneFilters, PhoneHeader, PhoneHeaderButton, PhonePager, PhoneList, PhoneListLoading, PhoneRow, PhoneRowMeta } from '@/components/layout/phone';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { OrderSheet } from '@/components/orders/OrderSheet';
 import { PAYMENT_STATUS_STYLES, PaymentStatusChip } from '@/components/orders/PaymentStatusChip';
 import { WalkInSaleDialog } from '@/components/orders/WalkInSaleDialog';
@@ -31,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ArrowUpDown, Check, ClipboardList, Copy, Download, Eye, Gift, MapPin, PackageCheck, PackageX, Plus, ShoppingBag, Timer, Truck, X } from 'lucide-react';
+import { ArrowUpDown, Check, ClipboardList, Copy, Download, Eye, Gift, MapPin, MoreHorizontal, PackageCheck, PackageX, Plus, ShoppingBag, Timer, Truck, X } from 'lucide-react';
 import { ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, USER_ROLE } from 'shared';
 import type { OrderResponse, OrderStatus, PaymentStatus } from 'shared';
 import { cn } from '@/lib/utils';
@@ -82,6 +84,23 @@ const STATUS_STYLES: Record<OrderStatus, { label: string; icon: React.ElementTyp
   [ORDER_STATUS.REFUNDED]: { label: 'Refunded', icon: PackageX, className: 'bg-muted text-muted-foreground' },
 };
 
+
+const STATUS_FILTERS: { value: '' | OrderStatus; label: string }[] = [
+  { value: '', label: 'All' },
+  ...[ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED, ORDER_STATUS.SHIPPED, ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED, ORDER_STATUS.REFUNDED]
+    .map((value) => ({ value, label: STATUS_STYLES[value].label })),
+];
+const PAYMENT_FILTERS: { value: '' | PaymentStatus; label: string }[] = [
+  { value: '', label: 'All' },
+  ...[PAYMENT_STATUS.UNPAID, PAYMENT_STATUS.PAID, PAYMENT_STATUS.FAILED, PAYMENT_STATUS.HELD, PAYMENT_STATUS.REVERSED]
+    .map((value) => ({ value, label: PAYMENT_STATUS_STYLES[value].label })),
+];
+const PHONE_SORTS = [
+  { value: 'date-desc', label: 'Newest' },
+  { value: 'date-asc', label: 'Oldest' },
+  { value: 'total-desc', label: 'Highest total' },
+  { value: 'total-asc', label: 'Lowest total' },
+];
 
 function formatOrderRef(order: Pick<OrderResponse, 'id' | 'order_number'>) {
   return order.order_number ?? `#${order.id.slice(-8).toUpperCase().padStart(6, '0')}`;
@@ -234,7 +253,7 @@ function OrdersPage() {
   const sortBy: OrderSortField = search.sort ?? 'date';
   const sortDir = search.dir ?? 'desc';
   const updateSearch = (patch: Partial<typeof search>) =>
-    navigate({ to: '/orders', search: (prev: typeof search) => ({ ...prev, ...patch }), replace: true });
+    navigate({ to: '/orders', search: (prev: typeof search) => ({ ...prev, ...patch }), replace: true, state: true });
   const setStatusFilter = (status: string) => updateSearch({ status: status || undefined, page: undefined });
   const setPaymentFilter = (payment: string) => updateSearch({ payment: payment || undefined, page: undefined });
   const setPage = (next: number | ((current: number) => number)) => {
@@ -266,6 +285,7 @@ function OrdersPage() {
   const total = res?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
   const empty = emptyOrdersCopy(statusFilter, paymentFilter);
+  const orderCount = `${total} order${total === 1 ? '' : 's'}`;
   const canCreateWalkInSale = user?.role === USER_ROLE.ADMIN || user?.role === USER_ROLE.MANAGER;
 
   const openOrder = (order: OrderResponse) => {
@@ -516,14 +536,48 @@ function OrdersPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div>
+      <PhoneHeader title="Orders">
+        {canCreateWalkInSale && <PhoneHeaderButton label="New walk-in sale" onClick={() => setWalkInOpen(true)}><Plus /></PhoneHeaderButton>}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem disabled={isExporting || total === 0} onSelect={exportCsv}><Download />{isExporting ? 'Exporting…' : 'Export CSV'}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PhoneHeader>
+      <div className="flex flex-col gap-6 p-4 max-md:gap-3 sm:p-6">
+        <div className="flex items-center justify-between gap-3 md:hidden">
+          <p className="min-w-0 text-[13px] text-muted-foreground">
+            {isLoading ? 'Loading orders…' : [
+              orderCount,
+              statusFilter && STATUS_STYLES[statusFilter as OrderStatus]?.label,
+              paymentFilter && PAYMENT_STATUS_STYLES[paymentFilter as PaymentStatus]?.label,
+            ].filter(Boolean).join(' · ')}
+          </p>
+          <PhoneFilters
+            showLabel
+            active={Number(Boolean(statusFilter)) + Number(Boolean(paymentFilter)) + Number(sortBy !== 'date' || sortDir !== 'desc')}
+            onClear={() => updateSearch({ status: undefined, payment: undefined, sort: undefined, dir: undefined, page: undefined })}
+            resultLabel={isLoading ? undefined : orderCount}
+          >
+            <PhoneFilterChoices label="Status" options={STATUS_FILTERS} value={statusFilter as OrderStatus | ''} onChange={setStatusFilter} />
+            <PhoneFilterChoices label="Payment" options={PAYMENT_FILTERS} value={paymentFilter as PaymentStatus | ''} onChange={setPaymentFilter} />
+            <PhoneFilterChoices label="Sort by" options={PHONE_SORTS} value={`${sortBy}-${sortDir}`}
+              onChange={(next) => {
+                const [field, dir] = next.split('-') as [OrderSortField, 'asc' | 'desc'];
+                updateSearch({ sort: field === 'date' ? undefined : field, dir: next === 'date-desc' ? undefined : dir, page: undefined });
+              }} />
+          </PhoneFilters>
+        </div>
+
+        <div className="max-md:hidden">
           <h1 className="text-2xl font-semibold leading-tight">Orders</h1>
           <p className="mt-1 text-sm text-muted-foreground">Track and manage customer orders</p>
         </div>
 
+        {isLoading && <PhoneListLoading />}
         {isLoading && (
-          <div className="rounded-xl border bg-card p-6">
+          <div className="rounded-xl border bg-card p-6 max-md:hidden">
             <div className="space-y-3">
               <div className="skeleton h-8 w-36" />
               <div className="skeleton h-4 w-52" />
@@ -546,7 +600,7 @@ function OrdersPage() {
         {!isLoading && !error && (
           <div className="space-y-4">
             {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 max-md:hidden">
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v === 'all' ? '' : v)}>
                 <SelectTrigger className="w-full sm:w-44">
                   <SelectValue placeholder="All statuses" />
@@ -601,7 +655,27 @@ function OrdersPage() {
               </div>
             </div>
 
-            <div className="space-y-3 lg:hidden">
+            {orders.length > 0 && (
+              <PhoneList label="Orders">
+                {orders.map((order) => (
+                  <PhoneRow key={order.id} onOpen={() => openOrder(order)}
+                    title={order.shipping_address.full_name || 'Guest customer'} end={formatMoney(order.total_amount)}>
+                    <PhoneRowMeta className="justify-between">
+                      <span className="truncate">
+                        {order.items[0]?.product_name ?? 'No items'}{order.items.length > 1 ? ` +${order.items.length - 1} more` : ''}
+                      </span>
+                      <span className="shrink-0">{formatDate(order.created_at)}</span>
+                    </PhoneRowMeta>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <StatusChip status={order.status} />
+                      <PaymentStatusChip status={order.payment_status ?? PAYMENT_STATUS.UNPAID} />
+                      {order.order_source !== ORDER_SOURCE.ONLINE && order.order_source && <SourceChip source={order.order_source} />}
+                    </span>
+                  </PhoneRow>
+                ))}
+              </PhoneList>
+            )}
+            <div className={cn('space-y-3 lg:hidden', orders.length > 0 && 'max-md:hidden')}>
               {orders.length ? (
                 orders.map((order) => (
                   <OrderCard key={order.id} order={order} onOpen={openOrder} />
@@ -675,7 +749,8 @@ function OrdersPage() {
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between">
+            <PhonePager page={page} totalPages={totalPages} onPageChange={setPage} />
+            <div className="flex items-center justify-between max-md:hidden">
               <p className="text-sm text-muted-foreground tabular-nums">
                 Page {page} of {totalPages} · {total} total
               </p>

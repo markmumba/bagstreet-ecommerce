@@ -50,7 +50,7 @@ export function VoucherSheet({ voucherId, isAdmin, onClose }: { voucherId: strin
         {isLoading || !voucher ? (
           <div className="mx-4 h-32 animate-pulse rounded-xl bg-muted/40" />
         ) : (
-          <div className="flex flex-col gap-5 px-4 pb-6">
+          <div className="flex flex-col gap-5 px-4 pb-6 max-md:pt-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-2xl font-semibold tabular-nums">{kes(voucher.balance)}</p>
@@ -189,7 +189,7 @@ function AdjustForm({ id, balance, onDone }: { id: string; balance: number; onDo
       <div className="grid grid-cols-2 items-end gap-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="adjust-voucher-amount">Amount (KES)</Label>
-          <Input id="adjust-voucher-amount" type="number" inputMode="decimal" value={delta} onChange={(e) => setDelta(e.target.value)}
+          <Input id="adjust-voucher-amount" type="number" value={delta} onChange={(e) => setDelta(e.target.value)}
             placeholder="e.g. 500" aria-describedby="adjust-voucher-hint" />
         </div>
         <p className="pb-2 text-sm tabular-nums text-muted-foreground" aria-live="polite">New balance: {valid ? kes(balance + amount) : '—'}</p>

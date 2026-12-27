@@ -65,21 +65,24 @@ export function IssuedVoucherDialog({ voucher, onClose, replaced = false }: { vo
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent phone="page" className="sm:max-w-[460px]">
         <DialogHeader>
           <DialogTitle>{replaced ? `New code for ····${voucher.code_last4}` : `Gift voucher issued: ${kes(voucher.initial_amount)}`}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-md:sr-only">
             {replaced ? 'The old code no longer works. ' : ''}Give this code to the customer now. For security it is stored scrambled, so it can't be shown again.
           </DialogDescription>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground md:hidden">
+          {replaced ? 'The old code no longer works. ' : ''}Give this code to the customer now. It can’t be shown again after you leave this page.
+        </p>
         <div className="rounded-xl border border-dashed bg-muted/30 px-4 py-5 text-center">
           <p className="select-all break-all font-mono text-xl font-semibold tracking-wider">{voucher.code}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             Valid until {formatDate(voucher.expires_at)}{voucher.recipient_name ? ` · for ${voucher.recipient_name}` : ''}
           </p>
         </div>
-        <DialogFooter className="gap-2 sm:justify-between">
-          <div className="flex gap-2">
+        <DialogFooter className="gap-2 max-md:flex-wrap sm:justify-between">
+          <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-12 max-md:[&>*]:flex-1">
             <Button variant="outline" onClick={copy}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? 'Copied' : 'Copy code'}
