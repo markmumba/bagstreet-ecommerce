@@ -1,3 +1,4 @@
+import { photoUrl } from '@/lib/image-sizes';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { ShoppingBag, User, Package, Search, X, Menu } from 'lucide-react';
 import type { CategoryTreeNode, ProductResponse } from 'shared';
@@ -332,7 +333,7 @@ function MegaMenu({ node, image }: { node: CategoryTreeNode; image?: string }) {
           <div className="aspect-[16/9] overflow-hidden bg-surface">
             {image ? (
               <img
-                src={image}
+                src={photoUrl(image, 'medium')}
                 alt=""
                 className="ui-image h-full w-full object-cover"
               />

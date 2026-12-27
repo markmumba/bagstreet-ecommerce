@@ -67,6 +67,13 @@
 	}
 
 	handle {
+		# Connect to the image host while the page is still loading.
+		@page not path /assets/*
+		header @page Link "<{$STORAGE_PUBLIC_URL}>; rel=preconnect"
+		# The home page gets its own copy of index.html, which also requests the banner early
+		# (storefront/vite.config.ts).
+		@home path /
+		rewrite @home /home.html
 		import spa
 	}
 }

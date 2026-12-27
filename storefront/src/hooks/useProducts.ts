@@ -5,7 +5,7 @@ import type { ProductResponse } from 'shared';
 export function useProduct(id: string) {
   return useQuery({
     queryKey: ['products', id],
-    queryFn: () => apiClient.get<ProductResponse>(`/api/products/${id}`),
+    queryFn: () => apiClient.getPublic<ProductResponse>(`/api/products/${id}`),
     enabled: !!id,
     staleTime: 1000 * 60 * 2,
   });

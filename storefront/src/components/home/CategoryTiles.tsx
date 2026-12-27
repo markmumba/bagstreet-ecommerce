@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import type { CategoryTreeNode, ProductResponse } from 'shared';
 import { Placeholder } from '@/components/product/Placeholder';
 import { categoryImage } from '@/lib/format';
+import { photoUrl } from '@/lib/image-sizes';
 
 export function CategoryTiles({ tree, products }: { tree: CategoryTreeNode[]; products: ProductResponse[] }) {
   // A single category tile duplicates the nav — wait until there are at least two.
@@ -24,7 +25,7 @@ export function CategoryTiles({ tree, products }: { tree: CategoryTreeNode[]; pr
               <div className="aspect-[4/3] overflow-hidden rounded bg-surface">
                 {image ? (
                   <img
-                    src={image}
+                    src={photoUrl(image, 'medium')}
                     alt=""
                     width={320}
                     height={240}

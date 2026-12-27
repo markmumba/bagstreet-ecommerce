@@ -1,9 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import type { ProductResponse } from 'shared';
 import { formatPrice, isSaleActive } from '@/lib/format';
+import { photoSrcSet } from '@/lib/image-sizes';
 import { ratingLabel, Stars } from '@/components/reviews/Stars';
 
-export function ProductCard({ product, priority = false }: { product: ProductResponse; priority?: boolean }) {
+/** Width of a card in the product grids. */
+const GRID_SIZES = '(min-width: 1280px) 302px, (min-width: 1024px) calc(33vw - 60px), calc(50vw - 24px)';
+
+export function ProductCard({ product, priority = false, sizes = GRID_SIZES }: { product: ProductResponse; priority?: boolean; sizes?: string }) {
   const onSale = isSaleActive(product);
   const soldOut = product.stock_status === 'out';
   const ratingCount = product.rating_count ?? 0;
@@ -17,6 +21,9 @@ export function ProductCard({ product, priority = false }: { product: ProductRes
           {product.image_url ? (
             <>
               <img
+                // sizes/srcSet before src: some browsers start on src as soon as it is set.
+                sizes={sizes}
+                srcSet={photoSrcSet(product.image_url)}
                 src={product.image_url}
                 alt={product.name}
                 width={640}
@@ -24,12 +31,13 @@ export function ProductCard({ product, priority = false }: { product: ProductRes
                 loading={priority ? 'eager' : 'lazy'}
                 decoding="async"
                 fetchPriority={priority ? 'high' : 'auto'}
-                sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
                 className="ui-image h-full w-full object-cover"
               />
               {/* Second photo fades in on hover when the product has one */}
               {hoverImage && (
                 <img
+                  sizes={sizes}
+                  srcSet={photoSrcSet(hoverImage)}
                   src={hoverImage}
                   alt=""
                   aria-hidden="true"

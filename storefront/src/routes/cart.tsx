@@ -1,3 +1,4 @@
+import { photoUrl } from '@/lib/image-sizes';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AlertCircle, Lock, X } from 'lucide-react';
 import type { CartQuoteLine } from 'shared';
@@ -245,7 +246,7 @@ function CartLine({
     <li className="grid grid-cols-[6rem_1fr] gap-5 py-6 sm:grid-cols-[7.5rem_1fr]">
       <Link to="/products/$productId" params={{ productId: productLink }} className="block">
         <div className={`aspect-[4/5] overflow-hidden bg-surface ${purchasable ? '' : 'opacity-50'}`}>
-          {image && <img src={image} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {image && <img src={photoUrl(image, 'medium')} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
         </div>
       </Link>
 

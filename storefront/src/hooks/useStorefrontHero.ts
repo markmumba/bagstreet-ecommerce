@@ -5,7 +5,7 @@ import type { StorefrontHero } from 'shared';
 export function useStorefrontHero() {
   return useQuery({
     queryKey: ['storefront', 'hero'],
-    queryFn: () => apiClient.get<StorefrontHero>('/api/settings/storefront-hero'),
+    queryFn: () => apiClient.getPublic<StorefrontHero>('/api/settings/storefront-hero'),
     staleTime: 1000 * 60 * 5,
   });
 }
