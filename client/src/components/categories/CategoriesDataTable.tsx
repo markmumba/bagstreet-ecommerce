@@ -10,7 +10,7 @@ import { useState, type ReactNode } from 'react';
 import type { CategoryResponse } from 'shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Pencil, Plus, Tag, Trash2, Upload } from 'lucide-react';
+import { Link2, Pencil, Plus, Tag, Trash2, Upload } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -19,6 +19,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { PhoneEmpty, PhoneList, PhonePager, PhoneRow, PhoneRowMeta, PhoneSearch } from '@/components/layout/phone';
 import { formatDate } from '@/lib/format';
 
 interface CategoriesDataTableProps {
@@ -36,6 +38,9 @@ interface CategoriesDataTableProps {
   onEdit?: (category: CategoryResponse) => void;
   onDelete?: (category: CategoryResponse) => void;
   isDeleting?: boolean;
+  onEditPairings: (category: CategoryResponse) => void;
+  /** Names of the categories one goes with, for the phone list. */
+  pairedNames: (category: CategoryResponse) => string[];
   /** Extra content at the bottom of each phone card. */
   renderExtra?: (category: CategoryResponse) => ReactNode;
 }
@@ -54,6 +59,8 @@ export function CategoriesDataTable({
   onEdit,
   onDelete,
   isDeleting = false,
+  onEditPairings,
+  pairedNames,
   renderExtra,
 }: CategoriesDataTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -68,8 +75,38 @@ export function CategoriesDataTable({
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-4 max-md:space-y-3">
+      <PhoneSearch value={search} onChange={onSearchChange} label="Search categories" />
+      {data.length > 0 ? (
+        <PhoneList label="Categories">
+          {data.map((category) => {
+            const goesWith = pairedNames(category);
+            const subs = category.children_count ?? 0;
+            return (
+              <PhoneRow key={category.id} title={category.name} onOpen={() => onEdit?.(category)} menuLabel={category.name}
+                menu={
+                  <>
+                    <DropdownMenuItem onSelect={() => onEdit?.(category)}><Pencil />Edit</DropdownMenuItem>
+                    {!category.parent_id && <DropdownMenuItem onSelect={() => onEditPairings(category)}><Link2 />Goes with</DropdownMenuItem>}
+                    <DropdownMenuItem variant="destructive" disabled={isDeleting} onSelect={() => onDelete?.(category)}><Trash2 />Delete…</DropdownMenuItem>
+                  </>
+                }>
+                <PhoneRowMeta>
+                  <span className="truncate">
+                    {[category.parent_name ? `Under ${category.parent_name}` : 'Top level', subs > 0 && `${subs} subcategor${subs === 1 ? 'y' : 'ies'}`].filter(Boolean).join(' · ')}
+                  </span>
+                </PhoneRowMeta>
+                {goesWith.length > 0 && <PhoneRowMeta><span className="truncate">Goes with {goesWith.join(', ')}</span></PhoneRowMeta>}
+              </PhoneRow>
+            );
+          })}
+        </PhoneList>
+      ) : (
+        <PhoneEmpty icon={Tag} title={search ? 'No categories match' : 'No categories yet'} hint={search ? 'Try another search.' : 'Create a category to organize your catalogue.'} />
+      )}
+      <PhonePager page={page} totalPages={totalPages} onPageChange={onPageChange} />
+
+      <div className="flex flex-wrap items-center gap-3 max-md:hidden">
         <Input
           type="search"
           aria-label="Search categories"
@@ -96,7 +133,7 @@ export function CategoriesDataTable({
         )}
       </div>
 
-      <div className="space-y-3 lg:hidden">
+      <div className="space-y-3 max-md:hidden lg:hidden">
         {data.length > 0 ? (
           data.map((category) => {
             const cat = category;
@@ -209,7 +246,7 @@ export function CategoriesDataTable({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between max-md:hidden">
         <p className="text-sm text-muted-foreground tabular-nums">
           Page {page} of {totalPages} · {total} total
         </p>

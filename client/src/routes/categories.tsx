@@ -4,11 +4,13 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useCategories, useCategoryOptions, useDeleteCategory, useImportCategoriesCsv } from '@/hooks/useCategories';
 import { useCategoryPairings } from '@/hooks/useRecommendations';
 import { CategoryPairingsDialog } from '@/components/categories/CategoryPairingsDialog';
-import { Link2 } from 'lucide-react';
+import { Link2, MoreHorizontal, Plus, Upload } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CategoryDialog } from '@/components/categories/CategoryDialog';
 import { CategoriesDataTable } from '@/components/categories/CategoriesDataTable';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader, PhoneHeaderButton, PhoneListLoading } from '@/components/layout/phone';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CsvImportDialog } from '@/components/import/CsvImportDialog';
 import type { CategoryResponse } from 'shared';
 import { Button } from '@/components/ui/button';
@@ -57,10 +59,13 @@ function CategoriesPage() {
   const pairedIds = (categoryId: string) =>
     pairingsData?.pairings.find((p) => p.category_id === categoryId)?.paired_category_ids ?? [];
 
+  const pairedNames = (cat: CategoryResponse) =>
+    pairedIds(cat.id).map((id) => nameById.get(id)).filter(Boolean) as string[];
+
   /** "Goes with" chips and an edit button; subcategories use their top-level category's pairings. */
   const renderGoesWith = (cat: CategoryResponse) => {
     if (cat.parent_id) return null;
-    const names = pairedIds(cat.id).map((id) => nameById.get(id)).filter(Boolean) as string[];
+    const names = pairedNames(cat);
     return (
       <div className="group flex min-w-0 flex-wrap items-center gap-1.5">
         {names.length ? (
@@ -189,16 +194,26 @@ function CategoriesPage() {
 
   return (
     <DashboardLayout>
+      <PhoneHeader title="Categories">
+        <PhoneHeaderButton label="New category" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload />Import CSV</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PhoneHeader>
       <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between max-md:hidden">
           <div>
             <h1 className="text-2xl font-semibold leading-tight">Categories</h1>
             <p className="mt-1 text-sm text-muted-foreground">Manage product categories and organize your inventory</p>
           </div>
         </div>
 
+        {isLoading && <PhoneListLoading />}
         {isLoading && (
-          <div className="rounded-xl border bg-card p-6">
+          <div className="rounded-xl border bg-card p-6 max-md:hidden">
             <div className="flex flex-col items-center gap-3">
               <div className="skeleton h-8 w-32" />
               <div className="skeleton h-4 w-48" />
@@ -244,6 +259,8 @@ function CategoriesPage() {
             onEdit={handleEdit}
             onDelete={handleDelete}
             isDeleting={deleteMutation.isPending}
+            onEditPairings={(cat) => { if (pairingsData) setPairingTarget(cat); }}
+            pairedNames={pairedNames}
           />
         )}
       </div>

@@ -58,6 +58,10 @@ export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogP
     }
   }, [category, open]);
 
+  const dirty = name !== (category?.name ?? '')
+    || description !== (category?.description ?? '')
+    || (parentId !== '' && parentId !== (category?.parent_id != null ? String(category.parent_id) : 'none'));
+
   const handleSubmit = async (e: React.FormEvent) => {
     setSaveError('');
     e.preventDefault();
@@ -85,8 +89,8 @@ export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogP
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog open={open} onOpenChange={onOpenChange} dirty={dirty}>
+      <DialogContent phone="page" className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="text-2xl">
             {isEditing ? 'Edit Category' : 'Create Category'}
@@ -153,10 +157,11 @@ export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogP
 
           <ErrorNotice>{saveError}</ErrorNotice>
 
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="phone-footer flex justify-end gap-3 pt-4">
             <Button
               type="button"
               variant="outline"
+              className="max-md:hidden"
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >

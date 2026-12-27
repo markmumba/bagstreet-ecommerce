@@ -27,8 +27,8 @@ export function CheckBalanceCard({ onOpen }: { onOpen: (id: string) => void }) {
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-card p-4">
-      <h2 className="text-sm font-semibold">Check a voucher</h2>
+    <form onSubmit={submit} className="phone-form-card rounded-xl border bg-card p-4">
+      <h2 className="text-sm font-semibold max-md:hidden">Check a voucher</h2>
       <Label htmlFor="check-voucher-code" className="mt-3 block text-xs text-muted-foreground">Voucher code</Label>
       <div className="mt-1.5 flex gap-2">
         <Input id="check-voucher-code" value={code}

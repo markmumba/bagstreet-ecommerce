@@ -13,6 +13,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneHeader, PhoneHeaderButton } from '@/components/layout/phone';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorNotice } from '@/components/ui/notice';
 import { Badge } from '@/components/ui/badge';
@@ -345,10 +346,12 @@ function OrderQueueCard({
         ) : (
           <div className="divide-y divide-border">
             {items.map((order) => (
-              <div key={order.id} className="flex items-center gap-3 py-3">
+              <div key={order.id} className="relative flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <p className="truncate text-sm font-medium">{order.order_number ?? `#${order.id.padStart(6, '0')}`}</p>
+                  {/* Phones: the whole row opens the order. */}
+                  <Link to="/orders" search={{ order_id: order.id }} aria-label={`Open order ${order.order_number ?? order.id}`} className="absolute inset-0 md:hidden" />
+                  <div className="flex min-w-0 items-center gap-2 max-md:flex-wrap max-md:gap-1.5">
+                    <p className="truncate text-sm font-medium max-md:mr-auto">{order.order_number ?? `#${order.id.padStart(6, '0')}`}</p>
                     <Badge variant={statusVariant(order.status)}>{statusLabel(order.status)}</Badge>
                     <Badge variant={paymentVariant(order.payment_status)}>
                       {(PAYMENT_STATUS_STYLES[order.payment_status as PaymentStatus]?.label ?? order.payment_status).toLowerCase()}
@@ -362,7 +365,7 @@ function OrderQueueCard({
                   <p className="text-sm font-semibold tabular-nums">{formatCurrency(order.total_amount)}</p>
                   <p className="text-xs text-muted-foreground">{order.item_count} line{order.item_count === 1 ? '' : 's'}</p>
                 </div>
-                <Button asChild variant="ghost" size="sm">
+                <Button asChild variant="ghost" size="sm" className="max-md:hidden">
                   <Link to="/orders" search={{ order_id: order.id }}>
                     View
                   </Link>
@@ -519,7 +522,7 @@ function OperationsBrief({ overview }: { overview: DashboardOverview }) {
             <Link
               key={row.label}
               to={row.href}
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
+              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors max-md:min-h-12 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
             >
               <row.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.7} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.label}</span>
@@ -569,13 +572,22 @@ function DashboardPage() {
   });
 
   const overview = dashboardQuery.data;
+  const refresh = () => {
+    void dashboardQuery.refetch();
+    void queryClient.invalidateQueries({ queryKey: recommendationKeys.all });
+  };
 
   if (dashboardQuery.isLoading) return <DashboardSkeleton />;
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <PhoneHeader title="Home">
+        <PhoneHeaderButton label="Refresh" onClick={refresh} disabled={dashboardQuery.isFetching}>
+          <RefreshCw className={cn(dashboardQuery.isFetching && 'animate-spin')} />
+        </PhoneHeaderButton>
+      </PhoneHeader>
+      <div className="flex flex-col gap-6 p-4 max-md:gap-3 sm:p-6">
+        <div className="flex flex-col gap-3 max-md:hidden lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl font-semibold leading-tight text-pretty">Merchant dashboard</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -586,10 +598,7 @@ function DashboardPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              void dashboardQuery.refetch();
-              void queryClient.invalidateQueries({ queryKey: recommendationKeys.all });
-            }}
+            onClick={refresh}
             disabled={dashboardQuery.isFetching}
             aria-label="Refresh dashboard"
           >
@@ -608,7 +617,7 @@ function DashboardPage() {
           </Card>
         ) : (
           <>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-md:grid-cols-2 max-md:gap-2 max-md:[&>:nth-child(n+3)]:hidden md:grid-cols-2 xl:grid-cols-5">
               <KpiCard
                 title="Paid today"
                 value={formatCurrency(overview.summary.paid_revenue_today)}
@@ -646,16 +655,16 @@ function DashboardPage() {
               />
             </div>
 
-            <LaunchMetricsCard metrics={overview.launch_metrics} />
+            <div className="max-md:order-1"><LaunchMetricsCard metrics={overview.launch_metrics} /></div>
 
-            <RecommendationsCard />
+            <div className="max-md:order-1"><RecommendationsCard /></div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-md:contents max-md:[&>:first-child]:order-1 xl:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
               <RevenueChart data={overview.revenue_trend} />
               <OperationsBrief overview={overview} />
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-md:contents max-md:[&>:last-child]:order-1 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
               <OrderQueueCard
                 title="Fulfillment queue"
                 description="Oldest paid orders that still need manual progress."
@@ -675,7 +684,7 @@ function DashboardPage() {
               <StockRiskCard risks={overview.stock_risks} />
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-md:gap-3 max-md:order-1 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
               <TopProductsCard products={overview.top_products} />
               <Card>
                 <CardHeader className="pb-0">

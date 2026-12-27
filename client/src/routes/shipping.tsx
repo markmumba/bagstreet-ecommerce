@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneFormPage, PhoneHeader, PhoneHeaderButton, PhoneList, PhoneListLoading, PhoneRow, PhoneRowMeta } from '@/components/layout/phone';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -11,8 +13,9 @@ import {
     useImportShippingCsv,
 } from '@/hooks/useShipping';
 import type { ShippingLocationResponse } from 'shared';
-import { Plus, Truck, Pencil, Trash2, Upload } from 'lucide-react';
+import { Eye, EyeOff, MoreHorizontal, Plus, Truck, Pencil, Trash2, Upload } from 'lucide-react';
 import { CsvImportDialog } from '@/components/import/CsvImportDialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatMoney } from '@/lib/format';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
@@ -27,6 +30,7 @@ export const Route = createFileRoute('/shipping')({
 const formatPrice = (price: number) => formatMoney(price);
 
 function ShippingPage() {
+    const isMobile = useIsMobile();
     const { data: locations = [], isLoading } = useShippingLocations();
     const createMutation = useCreateShippingLocation();
     const updateMutation = useUpdateShippingLocation();
@@ -45,6 +49,11 @@ function ShippingPage() {
         setEditingId(null);
         setShowForm(false);
     };
+
+    const startCreate = () => { resetForm(); setShowForm(true); };
+    const editing = locations.find((loc) => loc.id === editingId);
+    const formDirty = form.name !== (editing?.name ?? '') || form.price !== (editing ? String(editing.price) : '')
+        || form.is_active !== (editing?.is_active ?? true) || form.is_pickup !== (editing?.is_pickup ?? false);
 
     const startEdit = (loc: ShippingLocationResponse) => {
         setForm({ name: loc.name, price: String(loc.price), is_active: loc.is_active, is_pickup: loc.is_pickup });
@@ -83,11 +92,86 @@ function ShippingPage() {
         }
     };
 
+    const formFields = (
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-md:gap-5">
+            <div className="space-y-1.5">
+                <Label htmlFor="shipping-name" className="text-xs">Name</Label>
+                <Input
+                    id="shipping-name"
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="e.g. Nairobi CBD"
+                    autoComplete="off"
+                    required
+                />
+            </div>
+            <div className="space-y-1.5">
+                <Label htmlFor="shipping-price" className="text-xs">Price (KES)</Label>
+                <Input
+                    id="shipping-price"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    value={form.price}
+                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                    placeholder="e.g. 150"
+                    className="tabular-nums"
+                    required
+                />
+            </div>
+            <div className="flex items-end gap-2 max-md:flex-col max-md:items-start max-md:[&>label]:min-h-11 max-md:[&>label]:pb-0 max-md:[&>label]:text-base">
+                <label htmlFor="shipping-active" className="flex items-center gap-2 text-sm cursor-pointer pb-2">
+                    <input
+                        id="shipping-active"
+                        type="checkbox"
+                        checked={form.is_active}
+                        onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+                        className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    />
+                    Offer at checkout
+                </label>
+                <label htmlFor="shipping-pickup" className="flex items-center gap-2 text-sm cursor-pointer pb-2" title="Customers collect from the shop, so checkout doesn't ask for an address">
+                    <input
+                        id="shipping-pickup"
+                        type="checkbox"
+                        checked={form.is_pickup}
+                        onChange={(e) => setForm((f) => ({ ...f, is_pickup: e.target.checked }))}
+                        className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    />
+                    Store pick-up (no address)
+                </label>
+            </div>
+            <ErrorNotice className="col-span-full">{formError}</ErrorNotice>
+            <div className="phone-footer col-span-full flex gap-2">
+                <Button
+                    type="submit"
+                    disabled={createMutation.isPending || updateMutation.isPending}
+                >
+                    {createMutation.isPending || updateMutation.isPending ? 'Saving…' : editingId ? 'Update' : 'Create'}
+                </Button>
+                <Button type="button" variant="outline" className="max-md:hidden" onClick={resetForm}>
+                    Cancel
+                </Button>
+            </div>
+        </form>
+    );
+
     return (
         <DashboardLayout>
-            <div className="p-4 sm:p-6 space-y-6">
+            <PhoneHeader title="Shipping">
+                <PhoneHeaderButton label="Add location" onClick={startCreate}><Plus /></PhoneHeaderButton>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload />Import CSV</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </PhoneHeader>
+            <div className="p-4 sm:p-6 space-y-6 max-md:space-y-3">
                 {/* Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 max-md:hidden">
                     <div className="flex items-center gap-3">
                         <Truck className="h-6 w-6 text-muted-foreground" />
                         <div>
@@ -102,7 +186,7 @@ function ShippingPage() {
                             <Upload className="h-4 w-4" />
                             Import CSV
                         </Button>
-                        <Button onClick={() => { resetForm(); setShowForm(true); }}>
+                        <Button onClick={startCreate}>
                             <Plus className="h-4 w-4" />
                             Add location
                         </Button>
@@ -110,80 +194,42 @@ function ShippingPage() {
                 </div>
 
                 {/* Inline form */}
-                {showForm && (
+                {isMobile ? (
+                    <PhoneFormPage open={showForm} onOpenChange={(open) => { if (!open) resetForm(); }} dirty={formDirty}
+                        title={editingId ? 'Edit location' : 'New location'} description="Delivery area and its flat price">
+                        {formFields}
+                    </PhoneFormPage>
+                ) : showForm && (
                     <div className="space-y-4 rounded-xl border border-border bg-card p-5">
                         <h2 className="font-semibold text-sm">
                             {editingId ? 'Edit location' : 'New location'}
                         </h2>
-                        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="shipping-name" className="text-xs">Name</Label>
-                                <Input
-                                    id="shipping-name"
-                                    type="text"
-                                    value={form.name}
-                                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                                    placeholder="e.g. Nairobi CBD"
-                                    autoComplete="off"
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="shipping-price" className="text-xs">Price (KES)</Label>
-                                <Input
-                                    id="shipping-price"
-                                    type="number"
-                                    inputMode="decimal"
-                                    min={0}
-                                    step="0.01"
-                                    value={form.price}
-                                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                                    placeholder="e.g. 150"
-                                    className="tabular-nums"
-                                    required
-                                />
-                            </div>
-                            <div className="flex items-end gap-2">
-                                <label htmlFor="shipping-active" className="flex items-center gap-2 text-sm cursor-pointer pb-2">
-                                    <input
-                                        id="shipping-active"
-                                        type="checkbox"
-                                        checked={form.is_active}
-                                        onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                                        className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                    />
-                                    Offer at checkout
-                                </label>
-                                <label htmlFor="shipping-pickup" className="flex items-center gap-2 text-sm cursor-pointer pb-2" title="Customers collect from the shop, so checkout doesn't ask for an address">
-                                    <input
-                                        id="shipping-pickup"
-                                        type="checkbox"
-                                        checked={form.is_pickup}
-                                        onChange={(e) => setForm((f) => ({ ...f, is_pickup: e.target.checked }))}
-                                        className="h-4 w-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                    />
-                                    Store pick-up (no address)
-                                </label>
-                            </div>
-                            <ErrorNotice className="col-span-full">{formError}</ErrorNotice>
-                            <div className="col-span-full flex gap-2">
-                                <Button
-                                    type="submit"
-                                    disabled={createMutation.isPending || updateMutation.isPending}
-                                >
-                                    {createMutation.isPending || updateMutation.isPending ? 'Saving…' : editingId ? 'Update' : 'Create'}
-                                </Button>
-                                <Button type="button" variant="outline" onClick={resetForm}>
-                                    Cancel
-                                </Button>
-                            </div>
-                        </form>
+                        {formFields}
                     </div>
                 )}
 
                 {/* Table */}
+                {isLoading && <PhoneListLoading />}
+                {locations.length > 0 && (
+                    <PhoneList label="Shipping locations">
+                        {locations.map((loc) => (
+                            <PhoneRow key={loc.id} title={loc.name} end={loc.price > 0 ? formatPrice(loc.price) : 'Free'} onOpen={() => startEdit(loc)} menuLabel={loc.name}
+                                menu={
+                                    <>
+                                        <DropdownMenuItem onSelect={() => startEdit(loc)}><Pencil />Edit</DropdownMenuItem>
+                                        <DropdownMenuItem disabled={updateMutation.isPending} onSelect={() => handleToggleActive(loc)}>
+                                            {loc.is_active ? <><EyeOff />Hide at checkout</> : <><Eye />Offer at checkout</>}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem variant="destructive" disabled={deleteMutation.isPending} onSelect={() => handleDelete(loc)}><Trash2 />Delete…</DropdownMenuItem>
+                                    </>
+                                }>
+                                <PhoneRowMeta>{[loc.is_active ? 'Offered at checkout' : 'Hidden at checkout', loc.is_pickup && 'store pick-up'].filter(Boolean).join(' · ')}</PhoneRowMeta>
+                            </PhoneRow>
+                        ))}
+                    </PhoneList>
+                )}
                 {isLoading ? (
-                    <div className="rounded-xl border bg-card p-6">
+                    <div className="rounded-xl border bg-card p-6 max-md:hidden">
                         <div className="space-y-3">
                             <div className="skeleton h-8 w-36" />
                             <div className="skeleton h-4 w-52" />
@@ -197,10 +243,10 @@ function ShippingPage() {
                             <p className="font-medium text-foreground">No shipping locations yet</p>
                             <p className="mt-1">Add a delivery area and flat-rate price.</p>
                         </div>
-                        <Button onClick={() => { resetForm(); setShowForm(true); }}>Add location</Button>
+                        <Button onClick={startCreate}>Add location</Button>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+                    <div className="overflow-x-auto rounded-xl border border-border bg-card max-md:hidden">
                         <table className="w-full text-[13px]">
                             <thead className="sticky top-0 z-10 bg-card">
                                 <tr>

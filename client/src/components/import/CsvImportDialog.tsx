@@ -82,7 +82,7 @@ export function CsvImportDialog({
           <a
             href={templateUrl}
             download={templateFilename}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
+            className="inline-flex h-9 items-center max-md:h-11 gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
           >
             <Download className="h-4 w-4" strokeWidth={1.7} />
             Download template
@@ -140,7 +140,7 @@ export function CsvImportDialog({
             </div>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 max-md:[&>*]:flex-1">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isImporting}>
               Close
             </Button>
