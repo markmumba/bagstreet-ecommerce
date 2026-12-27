@@ -39,6 +39,7 @@ export interface ProductRequest {
 }
 
 export interface ProductUpdateRequest {
+    category_id?: string,
     name?: string,
     description?: string,
     price?: number,

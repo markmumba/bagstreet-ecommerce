@@ -70,6 +70,8 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
   const changedPhotoColors = savedImages.filter((image) => (photoColors[image.id] ?? '') !== (image.color ?? ''));
 
   const isEditing = !!product;
+  const savedCategoryId = product?.category_id?.toString() ?? '';
+  const categoryChanged = categoryId !== savedCategoryId;
   const isLoading = createMutation.isPending || updateMutation.isPending || updateFormMutation.isPending || setImageColorsMutation.isPending;
 
   useEffect(() => {
@@ -170,7 +172,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
 
     const missing: string[] = [];
     if (!name.trim()) missing.push('a name');
-    if (!isEditing && !categoryId) missing.push('a category');
+    if (!categoryId) missing.push('a category');
     const priceValue = Number(price);
     if (!price.trim() || !Number.isFinite(priceValue) || priceValue < 0) missing.push('a price of 0 or more');
     if (!isEditing && imageFiles.length === 0) missing.push('at least one image');
@@ -193,12 +195,19 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
           formData.append('description', description.trim());
           formData.append('price', price);
           formData.append('is_active', String(isActive));
+          if (categoryChanged) formData.append('category_id', categoryId);
           uploads.forEach((file) => formData.append('image_files', file));
           await updateFormMutation.mutateAsync({ id: product.id, data: formData });
         } else {
           await updateMutation.mutateAsync({
             id: product.id,
-            data: { name: name.trim(), description: description.trim(), price: parseFloat(price), is_active: isActive },
+            data: {
+              name: name.trim(),
+              description: description.trim(),
+              price: parseFloat(price),
+              is_active: isActive,
+              ...(categoryChanged && { category_id: categoryId }),
+            },
           });
           // New photos replace the gallery, so colour tags only apply to the photos already saved.
           if (changedPhotoColors.length > 0) {
@@ -284,7 +293,7 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
               <Select
                 value={categoryId}
                 onValueChange={setCategoryId}
-                disabled={isLoading || isEditing}
+                disabled={isLoading}
               >
                 <SelectTrigger id="category">
                   <SelectValue placeholder="Select a category" />
@@ -296,6 +305,10 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
                         <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           {parent.name}
                         </div>
+                        {/* Normally only subcategories can be picked; show the parent if the product is in it now. */}
+                        {String(parent.id) === savedCategoryId && (
+                          <SelectItem value={savedCategoryId}>{parent.name}</SelectItem>
+                        )}
                         {parent.children.map((child) => (
                           <SelectItem key={child.id} value={child.id}>
                             › {child.name}

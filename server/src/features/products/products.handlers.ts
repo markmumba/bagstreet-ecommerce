@@ -130,6 +130,12 @@ function adminListFilters(c: AppContext): AdminProductFilters {
     };
 }
 
+async function assertCategoryExists(categoryId: number | undefined) {
+    if (categoryId !== undefined && !(await categoriesQueries.findById(categoryId))) {
+        throw new BadRequestError('That category no longer exists. Choose another one.');
+    }
+}
+
 export const productsHandlers = {
     /** The admin products list. Query: page, limit, searchTerm (name or SKU), categoryId, view, sort. */
     list: async (c: AppContext) => {
@@ -320,7 +326,7 @@ export const productsHandlers = {
                 } as unknown as ProductRequest & { sku: string; slug: string });
                 if (!product) throw new Error('Failed to create product');
 
-                const updates: ProductUpdateRequest = {};
+                const updates: Omit<ProductUpdateRequest, 'category_id'> = {};
                 if (row.values.is_featured) updates.is_featured = parseBoolean(row.values.is_featured, false);
                 if (salePrice !== undefined) updates.sale_price = salePrice;
                 if (salePrice !== undefined || saleEndsAt) updates.sale_ends_at = saleEndsAt;
@@ -354,7 +360,7 @@ export const productsHandlers = {
         const id = parseInt(c.req.param('id')!);
         const contentType = c.req.header('Content-Type') ?? '';
 
-        let updateData: { name?: string; description?: string; price?: number; image_url?: string; is_active?: boolean; is_featured?: boolean; sale_price?: number | null; sale_ends_at?: string | null } = {};
+        let updateData: { category_id?: number; name?: string; description?: string; price?: number; image_url?: string; is_active?: boolean; is_featured?: boolean; sale_price?: number | null; sale_ends_at?: string | null } = {};
 
         if (contentType.includes('multipart/form-data')) {
             const formData = await c.req.formData();
@@ -362,8 +368,16 @@ export const productsHandlers = {
             const description = formData.get('description') as string | null;
             const priceStr = formData.get('price') as string | null;
             const isActiveStr = formData.get('is_active') as string | null;
+            const categoryIdStr = formData.get('category_id') as string | null;
             const imageFiles = getImageFiles(formData);
 
+            if (categoryIdStr !== null) {
+                const category = updateProductSchema.shape.category_id.safeParse(categoryIdStr);
+                if (!category.success) throw new ValidationError('Choose a category', category.error.errors);
+                updateData.category_id = category.data;
+                // Before the photos below are replaced, so a bad category changes nothing.
+                await assertCategoryExists(category.data);
+            }
             if (name) updateData.name = name.trim();
             if (description !== null) updateData.description = description.trim();
             if (priceStr) updateData.price = parseFloat(priceStr);
@@ -399,6 +413,7 @@ export const productsHandlers = {
             const validated = updateProductSchema.safeParse(body);
             if (!validated.success) throw new ValidationError(validated.error.errors[0]?.message ?? 'Invalid product data', validated.error.errors);
             updateData = validated.data!;
+            await assertCategoryExists(updateData.category_id);
         }
 
         const existingProduct = await productsQueries.findByIdAnyStatus(id);
