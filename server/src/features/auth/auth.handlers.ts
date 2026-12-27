@@ -1,3 +1,4 @@
+import { pushQueries } from '../push/push.queries';
 import type { AppContext } from '@server/lib/hono';
 import { getRequiredUser } from '@server/lib/hono';
 import { sign } from 'hono/jwt';
@@ -428,8 +429,10 @@ export const authHandlers = {
         if (!updated) throw new BadRequestError('Invalid or expired reset link');
 
         await authQueries.consumePasswordResetToken(resetToken.id);
-        // Invalidate all existing sessions after password reset
+        // Invalidate all existing sessions after password reset, and stop alerts to every phone (one
+        // may be lost). Signing in on a phone that still has them on connects it again.
         await authQueries.deleteAllUserRefreshTokens(Number(user.id));
+        await pushQueries.removeAllForUser(Number(user.id));
 
         return success(c, null, 'Password reset successfully');
     },

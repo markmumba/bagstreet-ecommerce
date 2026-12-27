@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useNotifications, useMarkRead, useMarkAllRead } from '@/hooks/useNotifications';
 import type { NotificationItem } from '@/services/notifications.service';
+import { PushControl } from '@/components/notifications/PushControl';
 import { formatRelative } from '@/lib/format';
 
 type NotificationData = Exclude<NotificationItem['data'], string | null>;
@@ -144,6 +145,9 @@ export function NotificationBell() {
                             <DialogTitle>Notifications</DialogTitle>
                             <DialogDescription>{unreadCount > 0 ? `${unreadCount} unread` : 'All read'}</DialogDescription>
                         </DialogHeader>
+                        <div className="-mx-4 -mt-4 border-b border-border px-4 py-4 empty:hidden">
+                            <PushControl />
+                        </div>
                         <div className="-mx-4 -mt-4 flex-1">{list}</div>
                         {unreadCount > 0 && (
                             <div className="phone-footer">
@@ -199,6 +203,11 @@ export function NotificationBell() {
                 {/* List */}
                 <div className="max-h-80 overflow-y-auto">
                     {list}
+                </div>
+
+                {/* Here (and on the phone page above) because managers can't open Settings. Nothing shows if push is off. */}
+                <div className="border-t border-border px-4 py-3 empty:hidden">
+                    <PushControl />
                 </div>
             </div>
         </div>

@@ -74,6 +74,9 @@ const envSchema = z.object({
     PAYSTACK_RECONCILIATION_ENABLED: z.string().transform(v => v !== 'false').default('true'),
     /** Unpaid online orders are cancelled (stock released) after this many minutes. 0 disables expiry. */
     UNPAID_ORDER_TTL_MINUTES: z.coerce.number().int().min(0).default(45),
+    /** Signs phone notifications (services/web-push.ts). A pair from `bun run push:keys`; unset = push off. */
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
     CART_RECOVERY_ENABLED: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),
     CART_RECOVERY_FOLLOWUP_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
     /** Reverse proxies / load balancers in front of the server (see lib/client-ip.ts). 0 = none. */

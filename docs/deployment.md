@@ -574,6 +574,34 @@ Both XML files are cached for 5 minutes, so a new product appears in them within
   and submit `https://<shop>/sitemap.xml`. In Merchant Center, add `https://<shop>/merchant-feed.xml`
   as a scheduled daily fetch.
 
+## Phone alerts
+
+Staff can get alerts on their phone while the admin is closed: new paid orders, payment problems and
+low stock. They are sent through Apple's, Google's and Mozilla's free push services. Emails still go
+out as before; push is best effort.
+
+**Turn it on (once):** make the keys on the server and add them to `.env.production`, then restart the
+API. The keys go straight into the file, so they never appear on screen:
+
+```bash
+cd ~/bagstreet
+docker compose -f deploy/docker-compose.prod.yml --env-file .env.production exec -T api bun run server/src/scripts/push-keys.ts >> .env.production
+docker compose -f deploy/docker-compose.prod.yml --env-file .env.production up -d api
+```
+
+If the file already has `VAPID_` lines, don't run this again: with new keys every phone has to connect
+again (it does so by itself the next time the admin is opened on it).
+
+**On each phone:** open the admin, tap the bell, turn on **Alerts on this device**, then **Send a test**.
+An iPhone needs iOS 16.4 or later and only allows this from the home screen icon (Safari → Share → Add
+to Home Screen). Android works from Chrome or the home screen.
+
+- Alerts show on the lock screen, so payment alerts show only their title, never the customer's details.
+- Logging out, deactivating the account or resetting its password stops alerts to its phones.
+- "push notification refused" in the API logs means a push service rejected one. "push device removed"
+  means that phone's address stopped working: the app was removed, alerts were blocked, or Apple or
+  Google dropped it. If alerts are still on there, it reconnects the next time the admin is opened.
+
 ## Monitoring
 Four layers. Each alerts by email, so between them nothing breaks silently.
 

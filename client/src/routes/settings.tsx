@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { BellRing, Mail, Shield, UserRound } from 'lucide-react';
+import { BellRing, Mail, Shield, Smartphone, UserRound } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PhoneHeader } from '@/components/layout/phone';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
+import { PushControl } from '@/components/notifications/PushControl';
+import { usePushKey } from '@/hooks/usePush';
 import { StorefrontHeroCard } from '@/components/settings/StorefrontHeroCard';
 import { useOrderHandoverSettings, useUpdateOrderHandoverSettings } from '@/hooks/useSettings';
 import { useUsers } from '@/hooks/useUsers';
@@ -38,6 +40,7 @@ function SettingsPage() {
     status: 'true',
   });
   const updateHandover = useUpdateOrderHandoverSettings();
+  const { data: pushKey } = usePushKey();
 
   const handover = handoverRes;
   const managers: UserResponse[] = managersRes?.items ?? [];
@@ -152,6 +155,20 @@ function SettingsPage() {
             {saved && <SuccessNotice>Order handover updated.</SuccessNotice>}
           </CardContent>
         </Card>
+
+        {pushKey && (
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Smartphone className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} />
+                Phone alerts
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PushControl />
+            </CardContent>
+          </Card>
+        )}
 
         {user?.role === USER_ROLE.ADMIN && <StorefrontHeroCard />}
 

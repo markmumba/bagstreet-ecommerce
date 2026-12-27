@@ -3,12 +3,15 @@
  * audience); this module picks the recipients, writes the in-app notifications, queues any email
  * and records the live push.
  *
- * | Audience | Recipients                                   | Channels         |
- * |----------|----------------------------------------------|------------------|
- * | orders   | admins + the duty manager (order handover)   | in-app + email   |
- * | money    | admins (only they can resolve it)            | in-app + email   |
- * | stock    | admins + the duty manager                    | in-app + email   |
- * | system   | admins                                       | in-app           |
+ * | Audience | Recipients                                   | Channels                         |
+ * |----------|----------------------------------------------|----------------------------------|
+ * | orders   | admins + the duty manager (order handover)   | in-app + email + phone           |
+ * | money    | admins (only they can resolve it)            | in-app + email + phone (title)   |
+ * | stock    | admins + the duty manager                    | in-app + email + phone           |
+ * | system   | admins                                       | in-app                           |
+ *
+ * Phone notifications show on lock screens, so money alerts, whose text can name a customer, send
+ * only their title. Keep customer details out of titles.
  *
  * Inside a transaction, pass `tx` and an `AfterCommit`: the alert then exists only if the change
  * that caused it was saved.
@@ -18,6 +21,7 @@ import { AfterCommit } from '../../lib/after-commit';
 import { enqueueEmail } from '../../services/email-outbox';
 import type { EmailJob } from '../../services/email-jobs';
 import { notificationsQueries } from '../notifications/notifications.queries';
+import { pushMessageFor, type PushPolicy } from '../push/push-message';
 import { settingsQueries } from '../settings/settings.queries';
 import { UsersQueries } from '../users/user.queries';
 
@@ -25,11 +29,11 @@ type Executor = typeof sql;
 
 export type AlertAudience = 'orders' | 'money' | 'stock' | 'system';
 
-const POLICY: Record<AlertAudience, { dutyManager: boolean; email: boolean; eyebrow: string }> = {
-    orders: { dutyManager: true, email: true, eyebrow: 'Orders' },
-    money: { dutyManager: false, email: true, eyebrow: 'Payments' },
-    stock: { dutyManager: true, email: true, eyebrow: 'Inventory' },
-    system: { dutyManager: false, email: false, eyebrow: 'System' },
+const POLICY: Record<AlertAudience, { dutyManager: boolean; email: boolean; phone: PushPolicy; eyebrow: string }> = {
+    orders: { dutyManager: true, email: true, phone: 'full', eyebrow: 'Orders' },
+    money: { dutyManager: false, email: true, phone: 'title', eyebrow: 'Payments' },
+    stock: { dutyManager: true, email: true, phone: 'full', eyebrow: 'Inventory' },
+    system: { dutyManager: false, email: false, phone: 'none', eyebrow: 'System' },
 };
 
 export interface StaffMember {
@@ -80,6 +84,8 @@ export async function alertStaff(alert: StaffAlert, context: { tx?: Executor; af
         data: { link: alert.link, ...alert.data },
     })), context.tx);
     after.push(userIds, 'notification', { notifications: created });
+    const phoneMessage = pushMessageFor(alert, policy.phone);
+    if (phoneMessage) after.pushPhones(userIds, phoneMessage);
 
     if (policy.email) {
         for (const member of staff) {

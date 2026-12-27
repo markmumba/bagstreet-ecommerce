@@ -4,6 +4,8 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/lib/query-client";
 import { AuthProvider } from "@/context/AuthContext";
+import { closeOverlays } from "@/lib/overlay-history";
+import { onNotificationTap } from "@/lib/push";
 import "./index.css";
 
 const queryClient = createQueryClient();
@@ -13,6 +15,10 @@ import { routeTree } from "./routeTree.gen";
 
 // Create a new router instance
 const router = createRouter({ routeTree });
+
+onNotificationTap(async (link) => {
+	if (await closeOverlays()) router.history.push(link);
+});
 
 // Register the router instance for type safety
 declare module "@tanstack/react-router" {

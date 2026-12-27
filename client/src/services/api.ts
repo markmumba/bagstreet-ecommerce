@@ -242,8 +242,8 @@ class ApiClient {
     return this.unwrap(await this.client.patch<ApiResponse<T>>(url, data));
   }
 
-  async delete<T>(url: string): Promise<T> {
-    return this.unwrap(await this.client.delete<ApiResponse<T>>(url));
+  async delete<T>(url: string, data?: unknown): Promise<T> {
+    return this.unwrap(await this.client.delete<ApiResponse<T>>(url, { data }));
   }
 }
 
