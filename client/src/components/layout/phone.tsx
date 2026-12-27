@@ -76,14 +76,15 @@ export function PhoneTabs() {
   );
 }
 
-/** Edge-to-edge rows, like a phone's own lists. */
-export function PhoneList({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <ul aria-label={label} className={cn('-mx-4 divide-y border-y bg-card md:hidden', className)}>{children}</ul>;
+/** A list of PhoneRow cards. */
+export function PhoneList({ label, children }: { label: string; children: ReactNode }) {
+  return <ul aria-label={label} className="phone-cards md:hidden">{children}</ul>;
 }
 
 /**
- * One row: tapping it opens the item, "⋯" lists everything else it can do.
- * `end` sits at the right edge, level with the title.
+ * One card: tapping it opens the item, "⋯" lists everything else it can do.
+ * `end` sits at the right edge, level with the title. It takes room from the title, so when names
+ * are long put the value in a PhoneRowMeta instead.
  */
 export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel, leading, selected }: {
   image?: ReactNode;
@@ -102,7 +103,7 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
       {image}
       <span className="block min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate text-[15px] font-medium">{title}</span>
+          <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-snug">{title}</span>
           {end && <span className="shrink-0 text-[15px] font-medium tabular-nums">{end}</span>}
         </span>
         {children}
@@ -111,17 +112,18 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
   );
   const bodyClass = cn('flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left', leading ? 'pl-1' : 'pl-4', menu ? 'pr-1' : 'pr-4');
   return (
-    <li className={cn('flex items-stretch', selected && 'bg-primary/5')}>
+    <li className="flex items-stretch" data-selected={selected || undefined}>
       {leading}
       {onOpen
         ? <button type="button" onClick={onOpen} className={cn(bodyClass, 'active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}>{body}</button>
         : <div className={bodyClass}>{body}</div>}
       {menu && (
-        <div className="flex items-center pr-1">
+        <div className="flex items-center pr-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="rounded-full text-muted-foreground" aria-label={`Actions for ${menuLabel ?? 'this row'}`}>
-                <MoreHorizontal className="size-5" />
+              <Button variant="ghost" size="icon" className="rounded-full hover:bg-transparent" aria-label={`Actions for ${menuLabel ?? 'this row'}`}>
+                {/* Looks smaller than the 44px a finger needs. */}
+                <span className="flex size-9 items-center justify-center rounded-full bg-background"><MoreHorizontal className="size-5" /></span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -143,9 +145,9 @@ export function PhoneRowMeta({ children, className }: { children: ReactNode; cla
 /** Placeholder rows while a list loads. */
 export function PhoneListLoading({ rows = 7 }: { rows?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="-mx-4 divide-y border-y bg-card md:hidden">
+    <div role="status" aria-label="Loading" className="phone-cards md:hidden">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-[72px] items-center gap-3 px-4">
+        <div key={i} className="flex h-20 items-center gap-3 px-4">
           <div className="skeleton size-11 rounded-lg" />
           <div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/3" /></div>
         </div>
@@ -167,7 +169,7 @@ export function PhoneFilters({ children, active, onClear, resultLabel, showLabel
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size={showLabel ? 'default' : 'icon'} className="relative shrink-0 rounded-xl bg-card md:hidden" onClick={() => setOpen(true)}
+      <Button variant="outline" size={showLabel ? 'default' : 'icon'} className="relative shrink-0 rounded-xl bg-background md:hidden" onClick={() => setOpen(true)}
         aria-label={active ? `Filters, ${active} on` : 'Filters'}>
         <SlidersHorizontal className="size-[18px]" />
         {showLabel && 'Filters'}
@@ -208,7 +210,7 @@ export function PhoneSearch({ value, onChange, label, placeholder, children }: {
           type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
           aria-label={label} placeholder={placeholder ?? label} value={value} onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-          className="rounded-xl bg-card pl-10"
+          className="rounded-xl bg-background pl-10"
         />
       </div>
       {children}

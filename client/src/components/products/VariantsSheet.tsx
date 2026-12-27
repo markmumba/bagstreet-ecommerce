@@ -406,7 +406,7 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
         )}
 
         {!isLoading && variants.length > 0 && isMobile && (
-          <PhoneList label="Sizes and colours" className="border-t-0">
+          <PhoneList label="Sizes and colours">
             {variants.map((v) => {
               const threshold = v.low_stock_threshold ?? 5;
               return (

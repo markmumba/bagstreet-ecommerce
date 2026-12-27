@@ -213,7 +213,7 @@ function ShippingPage() {
                 {locations.length > 0 && (
                     <PhoneList label="Shipping locations">
                         {locations.map((loc) => (
-                            <PhoneRow key={loc.id} title={loc.name} end={loc.price > 0 ? formatPrice(loc.price) : 'Free'} onOpen={() => startEdit(loc)} menuLabel={loc.name}
+                            <PhoneRow key={loc.id} title={loc.name} onOpen={() => startEdit(loc)} menuLabel={loc.name}
                                 menu={
                                     <>
                                         <DropdownMenuItem onSelect={() => startEdit(loc)}><Pencil />Edit</DropdownMenuItem>
@@ -223,7 +223,10 @@ function ShippingPage() {
                                         <DropdownMenuItem variant="destructive" disabled={deleteMutation.isPending} onSelect={() => handleDelete(loc)}><Trash2 />Delete…</DropdownMenuItem>
                                     </>
                                 }>
-                                <PhoneRowMeta>{[loc.is_active ? 'Offered at checkout' : 'Hidden at checkout', loc.is_pickup && 'store pick-up'].filter(Boolean).join(' · ')}</PhoneRowMeta>
+                                <PhoneRowMeta>
+                                    <span className="shrink-0 font-medium tabular-nums text-foreground">{loc.price > 0 ? formatPrice(loc.price) : 'Free'}</span>
+                                    <span className="truncate">· {[loc.is_active ? 'Offered at checkout' : 'Hidden at checkout', loc.is_pickup && 'store pick-up'].filter(Boolean).join(' · ')}</span>
+                                </PhoneRowMeta>
                             </PhoneRow>
                         ))}
                     </PhoneList>

@@ -93,7 +93,6 @@ export function ProductsDataTable({
               key={product.id}
               title={product.name}
               image={<ProductPhoto product={product} size="lg" />}
-              end={formatMoney(product.sale_price ?? product.price)}
               selected={selecting && selectedIds.has(product.id)}
               leading={selecting && (
                 <label className="flex w-12 items-center justify-center">
@@ -104,10 +103,11 @@ export function ProductsDataTable({
               menuLabel={product.name}
               menu={!selecting && <MenuItems product={product} actions={actions} />}
             >
-              <PhoneRowMeta className="justify-between">
-                <PhoneStock product={product} />
-                {product.sale_price != null && <span className="shrink-0 tabular-nums line-through">{formatMoney(product.price)}</span>}
+              <PhoneRowMeta className="tabular-nums">
+                <span className="font-medium text-foreground">{formatMoney(product.sale_price ?? product.price)}</span>
+                {product.sale_price != null && <span className="line-through">{formatMoney(product.price)}</span>}
               </PhoneRowMeta>
+              <PhoneRowMeta><PhoneStock product={product} /></PhoneRowMeta>
               {(product.is_featured || product.sale_price != null || !product.is_active) && (
                 <span className="mt-1 flex gap-1.5"><ProductLabels product={product} /></span>
               )}
