@@ -85,6 +85,38 @@ function SelectScrollDownButton({
   )
 }
 
+/**
+ * Radix removes a closed list at once, while every other phone sheet slides away. This leaves a copy
+ * behind that does. Goes inside the list.
+ */
+function PhoneSelectExit() {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    const wrapper = ref.current?.closest<HTMLElement>("[data-radix-popper-content-wrapper]")
+    if (!wrapper) return
+    return () => {
+      if (!window.matchMedia("(max-width: 767px) and (prefers-reduced-motion: no-preference)").matches) return
+      const copy = wrapper.cloneNode(true) as HTMLElement
+      const scrolled = wrapper.querySelector("[data-radix-select-viewport]")?.scrollTop ?? 0
+      queueMicrotask(() => {
+        if (wrapper.isConnected) return
+        copy.inert = true
+        copy.setAttribute("aria-hidden", "true")
+        copy.style.pointerEvents = "none"
+        const list = copy.querySelector<HTMLElement>(".phone-choices")
+        if (!list) return
+        list.dataset.state = "closed"
+        list.addEventListener("animationend", () => copy.remove())
+        window.setTimeout(() => copy.remove(), 600)
+        document.body.append(copy)
+        const viewport = copy.querySelector("[data-radix-select-viewport]")
+        if (viewport) viewport.scrollTop = scrolled
+      })
+    }
+  }, [])
+  return <span ref={ref} hidden />
+}
+
 function SelectContent({
   className,
   children,
@@ -115,6 +147,7 @@ function SelectContent({
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
+        <PhoneSelectExit />
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   )

@@ -46,7 +46,8 @@ export function Navbar() {
     && !scrolled && !activeMenu && !mobileOpen && !searchOpen;
   // On phones a product's photo starts at the very top: the bar's controls float on it as glass
   // until the details reach them.
-  const overPhoto = location.pathname.startsWith('/products/') && !pastPhoto && !mobileOpen && !searchOpen;
+  const onProduct = location.pathname.startsWith('/products/');
+  const overPhoto = onProduct && !pastPhoto && !mobileOpen && !searchOpen;
 
   useEffect(() => {
     const onScroll = () => {
@@ -140,6 +141,7 @@ export function Navbar() {
     <header
       ref={headerRef}
       onMouseLeave={() => setActiveMenu(null)}
+      data-glass={overPhoto || undefined}
       className={`fixed top-0 left-0 right-0 z-50 h-[72px] border-b transition-colors duration-200 ease-[var(--motion-ease-out)] ${
         overHero
           ? 'border-transparent bg-transparent text-background'
@@ -185,7 +187,7 @@ export function Navbar() {
               ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setMobileOpen((open) => !open)}
-              className={`ui-press -ml-2 p-2 lg:hidden ${linkTone} ${overPhoto ? 'max-sm:glass max-sm:ml-0 max-sm:flex max-sm:size-11 max-sm:items-center max-sm:justify-center max-sm:rounded-full max-sm:text-foreground' : ''}`}
+              className={`ui-press -ml-2 p-2 lg:hidden ${linkTone} ${onProduct ? 'max-sm:glass-pill max-sm:ml-0 max-sm:flex max-sm:size-11 max-sm:items-center max-sm:justify-center max-sm:rounded-full max-sm:text-foreground' : ''}`}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileOpen}
             >
@@ -219,9 +221,9 @@ export function Navbar() {
           </nav>
 
           {/* Brand */}
-          <Link to="/" className={`justify-self-center px-6 ${overPhoto ? 'max-sm:glass max-sm:flex max-sm:h-11 max-sm:items-center max-sm:rounded-full max-sm:px-3.5' : ''}`}>
+          <Link to="/" className={`justify-self-center px-6 ${onProduct ? 'max-sm:glass-pill max-sm:flex max-sm:h-11 max-sm:items-center max-sm:rounded-full max-sm:px-3.5' : ''}`}>
             <span
-              className={`text-[22px] tracking-[0.25em] uppercase font-light lg:text-2xl ${overPhoto ? 'max-sm:-mr-[0.18em] max-sm:text-[15px] max-sm:tracking-[0.18em] max-sm:font-medium' : ''}`}
+              className={`text-[22px] tracking-[0.25em] uppercase font-light lg:text-2xl ${onProduct ? 'max-sm:-mr-[0.18em] max-sm:text-[15px] max-sm:tracking-[0.18em] max-sm:font-medium' : ''}`}
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Bagstreet
@@ -229,7 +231,7 @@ export function Navbar() {
           </Link>
 
           {/* Right icons */}
-          <div className={`flex items-center justify-end gap-4 sm:gap-6 ${overPhoto ? 'max-sm:glass max-sm:h-11 max-sm:gap-3 max-sm:justify-self-end max-sm:rounded-full max-sm:px-3 max-sm:*:text-foreground' : ''}`}>
+          <div className={`flex items-center justify-end gap-4 sm:gap-6 ${onProduct ? 'max-sm:glass-pill max-sm:h-11 max-sm:gap-3 max-sm:justify-self-end max-sm:rounded-full max-sm:px-3 max-sm:*:text-foreground' : ''}`}>
             <Link
               to="/gift-vouchers"
               className={`hidden xl:block whitespace-nowrap text-label-caps transition-colors duration-200 ${linkTone}`}

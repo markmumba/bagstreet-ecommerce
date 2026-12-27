@@ -4,8 +4,17 @@
   --motion-menu: 180ms;
   --motion-dialog: 200ms;
   --motion-drawer: 240ms;
+  --motion-drawer-exit: 240ms;
   --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* A phone screen is crossed from edge to edge, which needs longer than a small panel. */
+@media (max-width: 767px) {
+  :root {
+    --motion-drawer: 380ms;
+    --motion-drawer-exit: 300ms;
+  }
 }
 
 .ui-press {
@@ -95,7 +104,7 @@
 .ui-sheet[data-side="top"] { --motion-sheet-x: 0%; --motion-sheet-y: -100%; }
 .ui-sheet[data-side="bottom"] { --motion-sheet-x: 0%; --motion-sheet-y: 100%; }
 .ui-sheet[data-state="open"] { animation-name: ui-sheet-in; }
-.ui-sheet[data-state="closed"] { animation-name: ui-sheet-out; }
+.ui-sheet[data-state="closed"] { animation-name: ui-sheet-out; animation-duration: var(--motion-drawer-exit); }
 
 .ui-feedback {
   animation: ui-fade-in var(--motion-menu) var(--motion-ease-out);
@@ -152,6 +161,7 @@
     --motion-menu: 0ms;
     --motion-dialog: 1ms;
     --motion-drawer: 1ms;
+    --motion-drawer-exit: 1ms;
   }
 
   .ui-press:active:not(:disabled):not([aria-disabled="true"]),

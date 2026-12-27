@@ -599,7 +599,8 @@ hero content remain steady.
 --motion-tooltip:  125ms;
 --motion-menu:     180ms;
 --motion-dialog:   200ms;
---motion-drawer:   240ms;
+--motion-drawer:   240ms;  /* 380ms on phones */
+--motion-drawer-exit: 240ms;  /* 300ms on phones */
 --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 ```
@@ -613,6 +614,9 @@ hero content remain steady.
   animate in and dismiss instantly using the installed Radix primitive.
 - One dashboard tooltip provider delays initial hover by 350ms and skips the delay for
   300ms when moving between controls. Subsequent and keyboard tooltips do not animate.
+- On phones, admin pages slide in from the right, sheets, menus and lists rise from the
+  bottom, and each leaves the way it came, all at the drawer speed and with the same dim.
+  Tabs fade. `client/src/lib/phone-motion.ts` picks the page change.
 - Prefer explicit `transform` and `opacity` transitions. Do not use `transition-all`
   or animate table widths, padding, hero content, or gallery control dimensions.
 - Image hover is limited to devices with a fine pointer and actual hover support.

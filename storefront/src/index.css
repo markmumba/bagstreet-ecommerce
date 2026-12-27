@@ -238,6 +238,26 @@
   }
 }
 
+/* The same behind a header control, fading in and out with the header's `data-glass`. */
+@utility glass-pill {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    @apply glass;
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 200ms var(--motion-ease-out);
+  }
+  [data-glass] &::before { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    &::before { transition: none; }
+  }
+}
+
 /*
  * Product page on phones: the photo fills the top and stays put while the details slide up over it.
  * The strip above the details blurs the photo and fades it into the page, so there is no edge.

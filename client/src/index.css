@@ -564,6 +564,20 @@
     min-width: 0 !important;
     transform: none !important;
   }
+  /* The dim behind it is a layer of its own, so it fades in place instead of riding up with the sheet. */
+  /* (Radix's will-change would shrink the dim from the screen to the sheet.) */
+  [data-radix-popper-content-wrapper]:has(> .phone-choices) { will-change: auto !important; }
+  [data-radix-popper-content-wrapper]:has(> .phone-choices)::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgb(0 0 0 / 0.4);
+    animation: ui-fade-in 1ms both;
+  }
+  .ui-overlay { background: rgb(0 0 0 / 0.4); }
+  /* A page covers everything, so what it slides over only needs a hint of shade. */
+  .ui-overlay:has(+ .phone-page) { background: rgb(0 0 0 / 0.2); }
   .phone-choices {
     width: 100%;
     max-width: none;
@@ -572,7 +586,7 @@
     translate: none;
     border-width: 0;
     border-radius: 1rem 1rem 0 0;
-    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.5);
+    box-shadow: none;
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
@@ -585,13 +599,58 @@
   .phone-choices [role="menuitem"] svg { width: 1.25rem; height: 1.25rem; }
 }
 
+/*
+ * Phone motion. Pages come in from the right, sheets and menus from the bottom, all at one speed,
+ * and what is underneath dims in step. Tabs fade. Which one a page change gets: lib/phone-motion.ts.
+ */
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .phone-page { --motion-sheet-x: 100%; --motion-sheet-y: 0%; }
   .phone-sheet, .phone-choices { --motion-sheet-x: 0%; --motion-sheet-y: 100%; }
-  :is(.ui-dialog, .ui-sheet, .ui-popover):is(.phone-page, .phone-sheet, .phone-choices) {
+  :is(.ui-dialog, .ui-sheet, .ui-popover):is(.phone-page, .phone-sheet, .phone-choices),
+  .ui-overlay,
+  [data-radix-popper-content-wrapper]:has(> .phone-choices)::before {
     animation-duration: var(--motion-drawer);
     animation-timing-function: var(--motion-ease-drawer);
   }
   :is(.ui-dialog, .ui-sheet, .ui-popover):is(.phone-page, .phone-sheet, .phone-choices)[data-state="open"] { animation-name: ui-sheet-in; }
   :is(.ui-dialog, .ui-sheet, .ui-popover):is(.phone-page, .phone-sheet, .phone-choices)[data-state="closed"] { animation-name: ui-sheet-out; }
+  :is(.ui-dialog, .ui-sheet, .ui-popover, .ui-overlay)[data-state="closed"],
+  [data-radix-popper-content-wrapper]:has(> .phone-choices[data-state="closed"])::before { animation-duration: var(--motion-drawer-exit); }
+  [data-radix-popper-content-wrapper]:has(> .phone-choices[data-state="closed"])::before { animation-name: ui-fade-out; }
+
+  /* Already slid away under the finger. */
+  [data-swiped] :is(.phone-page, .ui-overlay)[data-state="closed"] { animation: none; }
+
+  /* Pressing answers at once; letting go eases back. */
+  :is(a, button):not(.ui-press, .phone-sheet-handle) {
+    transition: background-color var(--motion-menu) ease-out, border-color var(--motion-menu) ease-out,
+      color var(--motion-menu) ease-out, opacity var(--motion-menu) ease-out;
+  }
+  :is(a, button):not(.ui-press):active { transition-duration: 0s; }
+  .phone-cards > * { transition: transform var(--motion-menu) var(--motion-ease-out); }
+  .phone-cards > :has(> button:active) { transform: scale(0.985); transition-duration: var(--motion-press); }
+
+  /* The bottom bar stays where it is while the screen above it changes. */
+  .phone-tabs { view-transition-name: phone-tabs; }
+  ::view-transition { background: black; pointer-events: none; }
+  ::view-transition-group(*) { animation: none; }
+  ::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(phone-tabs) { display: none; }
+
+  html:active-view-transition-type(fade)::view-transition-new(root) { animation: ui-fade-in var(--motion-menu) ease-out; }
+
+  html:active-view-transition-type(forward) {
+    --motion-sheet-x: 100%;
+    --motion-sheet-y: 0%;
+    &::view-transition-old(root) { animation: phone-dim var(--motion-drawer) var(--motion-ease-drawer) both; }
+    &::view-transition-new(root) { animation: ui-sheet-in var(--motion-drawer) var(--motion-ease-drawer) both; }
+  }
+  html:active-view-transition-type(back) {
+    --motion-sheet-x: 100%;
+    --motion-sheet-y: 0%;
+    &::view-transition-old(root) { z-index: 1; animation: ui-sheet-out var(--motion-drawer-exit) var(--motion-ease-drawer) both; }
+    &::view-transition-new(root) { animation: phone-dim var(--motion-drawer-exit) var(--motion-ease-drawer) reverse both; }
+  }
 }
+
+@keyframes phone-dim { to { opacity: 0.8; } }
