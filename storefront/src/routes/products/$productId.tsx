@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Check, Lock, Truck } from 'lucide-react';
 import { useProduct, useProductVariants } from '@/hooks/useProducts';
 import { useAddToCart } from '@/hooks/useCart';
@@ -40,6 +40,9 @@ function ProductDetailPage() {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [showSelectionPrompt, setShowSelectionPrompt] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const [addButtonInView, setAddButtonInView] = useState(false);
 
   const { data: productRes, isLoading } = useProduct(productId);
   const addToCart = useAddToCart();
@@ -241,6 +244,24 @@ function ProductDetailPage() {
     setTimeout(() => setAdded(false), 4000);
   };
 
+  // Phones: the bar at the bottom steps aside while the page's own button is on screen.
+  const isReady = !isLoading && !!product;
+  useEffect(() => {
+    const button = addButtonRef.current;
+    if (!button) return;
+    const observer = new IntersectionObserver(([entry]) => setAddButtonInView(entry.isIntersecting));
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [isReady]);
+
+  const addFromBar = () => {
+    if (needsSelection) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      optionsRef.current?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    }
+    void handleAddToCart();
+  };
+
   const selectionPrompt = hasColors && !selectedColor ? 'Please select a colour' : 'Please select a size';
   const buttonLabel = soldOut || selectedVariant?.stock === 0
     ? 'Sold out'
@@ -248,9 +269,9 @@ function ProductDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-20 pt-[104px] pb-20">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-20 sm:pt-[104px] pb-20">
         <div className="grid gap-10 animate-pulse lg:grid-cols-12 lg:gap-8">
-          <div className="aspect-[4/5] bg-surface lg:col-span-7" />
+          <div className="product-photo bg-surface max-sm:-mx-4 sm:aspect-[4/5] lg:col-span-7" />
           <div className="space-y-4 lg:col-span-4 lg:col-start-9">
             <div className="h-3 w-1/4 bg-surface" />
             <div className="h-10 w-3/4 bg-surface" />
@@ -278,36 +299,39 @@ function ProductDetailPage() {
     </>
   );
 
+  const breadcrumb = (
+    <ol className="flex flex-wrap items-center gap-2 text-label-caps text-foreground-faint">
+      <li><Link to="/shop" className="hover:text-foreground transition-colors">Shop</Link></li>
+      {categoryPath.map((node) => (
+        <li key={node.id} className="flex items-center gap-2">
+          <span aria-hidden="true">/</span>
+          <Link to="/shop/$categorySlug" params={{ categorySlug: node.slug }} className="hover:text-foreground transition-colors">
+            {node.name}
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+
   const hasVariantPrice = selectedVariant?.price_override != null;
 
   return (
     <>
-    <div className="max-w-[1440px] mx-auto px-0 sm:px-8 lg:px-20 pt-[72px]">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="px-4 py-5 sm:px-0 sm:py-7">
-        <ol className="flex flex-wrap items-center gap-2 text-label-caps text-foreground-faint">
-          <li><Link to="/shop" className="hover:text-foreground transition-colors">Shop</Link></li>
-          {categoryPath.map((node) => (
-            <li key={node.id} className="flex items-center gap-2">
-              <span aria-hidden="true">/</span>
-              <Link to="/shop/$categorySlug" params={{ categorySlug: node.slug }} className="hover:text-foreground transition-colors">
-                {node.name}
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </nav>
+    <div className="max-w-[1440px] mx-auto px-0 sm:px-8 lg:px-20 sm:pt-[72px]">
+      <nav aria-label="Breadcrumb" className="py-7 max-sm:hidden">{breadcrumb}</nav>
 
-      <div className="grid gap-8 pb-20 lg:grid-cols-12 lg:gap-8">
+      {/* A plain block on phones: in a grid the photo could not stay put behind the details. */}
+      <div className="gap-8 sm:grid sm:pb-20 lg:grid-cols-12 lg:gap-8">
         {/* Gallery — one photo at a time; follows the chosen colour */}
-        <div className="lg:col-span-7">
+        <div className="max-sm:sticky max-sm:top-0 lg:col-span-7">
           <ProductGallery photos={shownPhotos} />
         </div>
 
         {/* Details */}
-        <div className="px-4 sm:px-0 lg:sticky lg:top-[104px] lg:col-span-4 lg:col-start-9 lg:self-start">
+        <div data-product-panel className="product-panel px-4 max-sm:pt-2 sm:px-0 lg:sticky lg:top-[104px] lg:col-span-4 lg:col-start-9 lg:self-start">
+          <nav aria-label="Breadcrumb" className="sm:hidden">{breadcrumb}</nav>
           {categoryPath.length > 0 && (
-            <p className="text-label-caps text-foreground-faint">{categoryPath[categoryPath.length - 1].name}</p>
+            <p className="max-sm:hidden text-label-caps text-foreground-faint">{categoryPath[categoryPath.length - 1].name}</p>
           )}
           <h1 className="mt-3 text-headline-lg">{product.name}</h1>
 
@@ -335,7 +359,7 @@ function ProductDetailPage() {
 
           {/* Variant selectors */}
           {activeVariants.length > 0 && (
-            <div className="mt-10 space-y-8">
+            <div ref={optionsRef} className="mt-10 space-y-8 max-sm:mt-8">
               {hasColors && (
                 <fieldset>
                   <legend className="mb-3 text-label-caps">
@@ -453,6 +477,7 @@ function ProductDetailPage() {
             </div>
 
             <button
+              ref={addButtonRef}
               type="button"
               onClick={handleAddToCart}
               disabled={soldOut || selectedVariant?.stock === 0 || addToCart.isPending}
@@ -502,6 +527,31 @@ function ProductDetailPage() {
               Secure checkout with M-Pesa
             </li>
           </ul>
+
+          {/* Phones: price and Add to bag within reach for as long as the details are on screen */}
+          <div
+            inert={addButtonInView}
+            className={`glass sticky bottom-3 z-20 mt-8 mb-3 -mx-1 flex items-center gap-4 p-2 pl-4 transition-opacity duration-150 motion-reduce:transition-none sm:hidden ${
+              addButtonInView ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <span className="min-w-0 flex-1 text-[16px] font-medium">{formatPrice(effectivePrice)}</span>
+            {added ? (
+              <Link to="/cart" className="flex h-12 items-center gap-2 bg-olive px-6 text-label-caps text-background">
+                <Check strokeWidth={1.5} className="h-4 w-4" aria-hidden="true" />
+                View bag
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={addFromBar}
+                disabled={soldOut || selectedVariant?.stock === 0 || addToCart.isPending}
+                className="ui-press h-12 bg-espresso px-7 text-label-caps text-background disabled:cursor-not-allowed disabled:bg-surface-oat disabled:text-foreground-faint"
+              >
+                {buttonLabel}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

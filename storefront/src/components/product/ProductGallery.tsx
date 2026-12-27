@@ -6,7 +6,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 /**
  * One large photo at a time: swipe (or trackpad) to move, arrows and thumbnails on desktop,
- * dashes on mobile, click to see it full screen. Never moves on its own.
+ * dashes on tablets, dots over the photo on phones, click to see it full screen. Never moves on its own.
  * When `photos` changes (a colour was picked) it goes back to the first photo.
  */
 export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
@@ -39,7 +39,7 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
 
   if (photos.length === 0) {
     return (
-      <div className="flex aspect-[4/5] items-center justify-center bg-surface text-label-caps text-foreground-faint">
+      <div className="product-photo flex items-center justify-center bg-surface sm:aspect-[4/5] text-label-caps text-foreground-faint">
         Image coming soon
       </div>
     );
@@ -69,7 +69,7 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
               onClick={() => zoomRef.current?.showModal()}
               tabIndex={-1}
               aria-label={`View photo ${i + 1} full screen`}
-              className="aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-surface cursor-zoom-in"
+              className="product-photo w-full shrink-0 snap-center sm:aspect-[4/5] overflow-hidden bg-surface cursor-zoom-in"
             >
               <img
                 sizes="(min-width: 1024px) 58vw, 100vw"
@@ -90,9 +90,17 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
           <>
             <ArrowButton side="left" disabled={index === 0} onClick={() => goTo(index - 1)} />
             <ArrowButton side="right" disabled={index >= photos.length - 1} onClick={() => goTo(index + 1)} />
-            <p aria-hidden className="pointer-events-none absolute bottom-3 right-3 bg-background/85 px-2 py-1 text-[11px] tabular-nums tracking-wide text-foreground-muted">
+            <p aria-hidden className="pointer-events-none absolute bottom-3 right-3 max-sm:hidden bg-background/85 px-2 py-1 text-[11px] tabular-nums tracking-wide text-foreground-muted">
               {index + 1} / {photos.length}
             </p>
+            {/* Phones: above where the photo fades into the details, and to the side to keep off the product */}
+            <div aria-hidden className="glass pointer-events-none absolute bottom-[84px] right-4 flex gap-1.5 rounded-full px-2.5 py-2 sm:hidden">
+              {photos.map((_, i) => (
+                <span key={i} className={`h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${
+                  index === i ? 'w-4 bg-foreground' : 'w-1.5 bg-foreground/35'
+                }`} />
+              ))}
+            </div>
           </>
         )}
       </div>
@@ -117,8 +125,8 @@ export function ProductGallery({ photos }: { photos: GalleryPhoto[] }) {
             ))}
           </div>
 
-          {/* Mobile: dashes */}
-          <div className="mt-4 flex items-center justify-center gap-2 lg:hidden">
+          {/* Tablet: dashes */}
+          <div className="mt-4 hidden items-center justify-center gap-2 sm:flex lg:hidden">
             {photos.map((_, i) => (
               <button
                 key={i}
