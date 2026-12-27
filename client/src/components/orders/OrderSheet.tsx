@@ -19,6 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Mail, MapPin, Phone, ReceiptText } from 'lucide-react';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ErrorNotice } from '@/components/ui/notice';
 import { Label } from '@/components/ui/label';
@@ -113,6 +114,8 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
   const { user } = useAuth();
   const canManageOrders = user?.role === USER_ROLE.ADMIN;
 
+  const isMobile = useIsMobile();
+
   const [latest, setLatest] = useState<OrderResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -173,6 +176,10 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
   const allowed = canManageOrders ? (current.available_actions ?? []) : [];
   // Refunds are recorded in the payments panel, where the amount left to refund is known.
   const actions = allowed.filter((action) => action !== ORDER_ACTION.REFUND);
+  const isDrastic = (action: OrderAction) => action === ORDER_ACTION.CANCEL || action === ORDER_ACTION.WRITE_OFF;
+  // On phones the next step sits in the bar at the bottom, and the questions open as sheets.
+  const nextSteps = isMobile ? actions.filter((action) => !isDrastic(action)) : [];
+  const inlineActions = isMobile ? actions.filter(isDrastic) : actions;
   const note = situation(current);
 
   const { shipping_address: addr } = current;
@@ -186,7 +193,7 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
           <SheetDescription>Placed {formatDate(current.created_at)}</SheetDescription>
         </SheetHeader>
 
-        <div className="flex flex-col gap-6 px-4 pb-6">
+        <div className="flex flex-col gap-6 px-4 pb-6 max-md:pt-4">
           {/* Status and what to do next */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -201,13 +208,13 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
               <p className={`rounded-xl border px-3 py-2 text-sm ${SITUATION_STYLES[note.tone]}`}>{note.text}</p>
             )}
 
-            {actions.length > 0 && !confirmingCancel && !writingOff && (
+            {inlineActions.length > 0 && (isMobile || (!confirmingCancel && !writingOff)) && (
               <div className="flex flex-wrap gap-2">
-                {actions.map((action) => (
+                {inlineActions.map((action) => (
                   <Button
                     key={action}
                     size="sm"
-                    variant={action === ORDER_ACTION.CANCEL || action === ORDER_ACTION.WRITE_OFF ? 'outline' : 'default'}
+                    variant={isDrastic(action) ? 'outline' : 'default'}
                     disabled={busy}
                     onClick={() => handleAction(action)}
                   >
@@ -217,7 +224,7 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
               </div>
             )}
 
-            {confirmingCancel && (
+            {confirmingCancel && !isMobile && (
               <div className="flex flex-col gap-2 rounded-xl border p-3">
                 <p className="text-sm">{cancelWarning(current)}</p>
                 <div className="flex gap-2">
@@ -236,7 +243,7 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
               </div>
             )}
 
-            {writingOff && (
+            {writingOff && !isMobile && (
               <div className="flex flex-col gap-2 rounded-xl border p-3">
                 <p className="text-sm">
                   Write off the reversed payment as lost. The order stays as it is, with your note on record.
@@ -278,7 +285,13 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
               <div className="space-y-3">
                 <div>
                   <p className="font-medium text-foreground">{addr.full_name || 'Guest customer'}</p>
-                  <div className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
+                  {isMobile && (addr.phone || addr.email) && (
+                    <div className="-mx-3 mt-2 divide-y border-y">
+                      {addr.phone && <ContactLink href={`tel:${addr.phone.replace(/[^+\d]/g, '')}`} icon={Phone} action="Call" text={addr.phone} />}
+                      {addr.email && <ContactLink href={`mailto:${addr.email}`} icon={Mail} action="Email" text={addr.email} />}
+                    </div>
+                  )}
+                  <div className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground max-md:hidden">
                     {addr.email && (
                       <span className="inline-flex items-center gap-1.5">
                         <Mail className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -385,6 +398,13 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
 
           <OrderPaymentsPanel orderId={current.id} canRefund={allowed.includes(ORDER_ACTION.REFUND)} />
         </div>
+        {nextSteps.length > 0 && (
+          <div className="phone-footer">
+            {nextSteps.map((action) => (
+              <Button key={action} disabled={busy} onClick={() => handleAction(action)}>{actionLabel(action, current)}</Button>
+            ))}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
     <OrderReceiptDialog
@@ -392,6 +412,39 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
       open={receiptOpen}
       onOpenChange={setReceiptOpen}
     />
+    {isMobile && (
+      <>
+        <ConfirmDialog
+          open={confirmingCancel}
+          onOpenChange={setConfirmingCancel}
+          title="Cancel this order?"
+          description={cancelWarning(current).replace(/^Cancel [^?]*\? /, '')}
+          confirmLabel="Yes, cancel"
+          pendingLabel="Cancelling…"
+          destructive
+          onConfirm={async () => setLatest(await updateStatus.mutateAsync({ id: current.id, status: ORDER_STATUS.CANCELLED }))}
+        />
+        <ConfirmDialog
+          open={writingOff}
+          onOpenChange={setWritingOff}
+          title="Write off this payment?"
+          description="The reversed payment is recorded as lost. The order stays as it is, with your note on record."
+          confirmLabel="Write off"
+          pendingLabel="Saving…"
+          onConfirm={async () => {
+            if (writeOffNote.trim().length < 3) throw new Error('Say why it’s being written off (at least 3 characters).');
+            setLatest(await writeOff.mutateAsync({ id: current.id, note: writeOffNote.trim() }));
+            setWriteOffNote('');
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="write-off-note">Why it’s being written off</Label>
+            <Textarea id="write-off-note" value={writeOffNote} onChange={(e) => setWriteOffNote(e.target.value)} rows={3}
+              placeholder="e.g. goods delivered, chargeback lost, customer unreachable…" />
+          </div>
+        </ConfirmDialog>
+      </>
+    )}
     {confirming && current && (
       <ConfirmDialog
         open
@@ -401,6 +454,17 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
       />
     )}
     </>
+  );
+}
+
+/** Phones: tap to call or write to the customer. */
+function ContactLink({ href, icon: Icon, action, text }: { href: string; icon: React.ElementType; action: string; text: string }) {
+  return (
+    <a href={href} className="flex min-h-12 items-center gap-3 px-3 active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+      <Icon className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <span className="shrink-0 font-medium text-primary">{action}</span>
+    </a>
   );
 }
 

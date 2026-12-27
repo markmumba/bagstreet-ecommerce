@@ -23,10 +23,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { PhoneList } from '@/components/layout/phone';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { formatMoney as formatKes } from '@/lib/format';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { ErrorNotice } from '@/components/ui/notice';
 
 type CartItem = WalkInCatalogItemResponse & { quantity: number };
@@ -52,6 +54,9 @@ function variantLabel(item: Pick<WalkInCatalogItemResponse, 'variant_size' | 'va
 }
 
 export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDialogProps) {
+  const isMobile = useIsMobile();
+  // Phones take the sale in two screens: pick the items, then take payment.
+  const [step, setStep] = useState<'items' | 'payment'>('items');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<WalkInPaymentMethod>(WALK_IN_PAYMENT_METHOD.CASH);
@@ -82,6 +87,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
   );
 
   const reset = () => {
+    setStep('items');
     setSearch('');
     setCart([]);
     setPaymentMethod(WALK_IN_PAYMENT_METHOD.CASH);
@@ -99,6 +105,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
   const close = (nextOpen: boolean) => {
     if (nextOpen) return onOpenChange(true);
     if (createSale.isPending) return;
+    if (isMobile && step === 'payment') return setStep('items');
     if (cart.length > 0) return setConfirmDiscard(true);
     reset();
     onOpenChange(false);
@@ -178,23 +185,24 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="flex max-h-[92vh] flex-col overflow-hidden p-0 sm:max-w-[980px]">
+      <DialogContent phone="page" className="phone-page-flush flex max-h-[92vh] flex-col overflow-hidden p-0 sm:max-w-[980px]">
         <DialogHeader className="border-b px-6 py-5">
           <DialogTitle className="flex items-center gap-2 text-xl">
-            <ShoppingBag className="h-5 w-5" strokeWidth={1.8} />
-            New walk-in sale
+            <ShoppingBag className="h-5 w-5 max-md:hidden" strokeWidth={1.8} />
+            {isMobile && step === 'payment' ? 'Take payment' : 'New walk-in sale'}
           </DialogTitle>
           <DialogDescription>
-            Record items bought at the shop counter. Stock and revenue are updated immediately.
+            {!isMobile ? 'Record items bought at the shop counter. Stock and revenue are updated immediately.'
+              : step === 'items' ? 'Step 1 of 2: pick the items' : 'Step 2 of 2: check and record the sale'}
           </DialogDescription>
         </DialogHeader>
 
         {/* Below lg the whole body scrolls as one page (catalogue, then cart and payment); on wide
             screens the two columns scroll on their own. */}
-        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[1fr_380px] lg:overflow-hidden">
-          <section className="border-b p-4 sm:p-6 lg:min-h-0 lg:border-b-0 lg:border-r">
-            <Label htmlFor="walk-in-search">Find item</Label>
-            <div className="relative mt-2">
+        <div key={isMobile ? step : undefined} className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto max-md:content-start max-md:overscroll-contain lg:grid-cols-[1fr_380px] lg:overflow-hidden">
+          <section className={cn('border-b p-4 max-md:border-b-0 max-md:pt-0 sm:p-6 lg:min-h-0 lg:border-b-0 lg:border-r', isMobile && step !== 'items' && 'hidden')}>
+            <Label htmlFor="walk-in-search" className="max-md:sr-only">Find item</Label>
+            <div className="relative mt-2 max-md:sticky max-md:top-0 max-md:z-10 max-md:-mx-4 max-md:mt-0 max-md:bg-background max-md:p-4 max-md:[&>svg]:left-7">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.8} />
               <Input
                 id="walk-in-search"
@@ -205,7 +213,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
               />
             </div>
 
-            <div className="mt-4 max-h-[40vh] space-y-2 overflow-y-auto overscroll-contain pr-1 lg:max-h-[52vh]">
+            <div className="mt-4 max-h-[40vh] space-y-2 overflow-y-auto overscroll-contain pr-1 max-md:mt-0 max-md:max-h-none max-md:overflow-visible max-md:pr-0 lg:max-h-[52vh]">
               {catalogQuery.isLoading && (
                 <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -222,7 +230,38 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                 </div>
               )}
 
-              {catalog.map((item) => {
+              {isMobile && catalog.length > 0 && (
+                <PhoneList label="Items in stock">
+                  {catalog.map((item) => {
+                    const inSale = cart.find((entry) => entry.variant_id === item.variant_id)?.quantity ?? 0;
+                    return (
+                      <li key={item.variant_id} className={cn('flex items-center gap-3 py-3 pl-4 pr-2', inSale > 0 && 'bg-primary/5')}>
+                        <div className="size-12 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border">
+                          {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-medium">{item.product_name}</p>
+                          <p className="truncate text-[13px] text-muted-foreground">{variantLabel(item)} · {item.stock} in stock</p>
+                          <p className="text-[13px] font-medium tabular-nums">{formatMoney(item.unit_price)}{item.is_on_sale && <span className="font-normal text-[var(--color-warning-text)]"> · sale</span>}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center">
+                          {inSale > 0 && (
+                            <>
+                              <Button variant="ghost" size="icon" className="rounded-full" aria-label={`One fewer ${item.product_name}, ${variantLabel(item)}`}
+                                onClick={() => (inSale === 1 ? removeItem(item.variant_id) : updateQuantity(item.variant_id, inSale - 1))}><Minus /></Button>
+                              <span aria-live="polite" className="w-6 text-center font-semibold tabular-nums">{inSale}</span>
+                            </>
+                          )}
+                          <Button variant={inSale > 0 ? 'ghost' : 'outline'} size="icon" className="rounded-full" disabled={inSale >= item.stock}
+                            aria-label={`Add ${item.product_name}, ${variantLabel(item)}`} onClick={() => addItem(item)}><Plus /></Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </PhoneList>
+              )}
+
+              {!isMobile && catalog.map((item) => {
                 const cartItem = cart.find((entry) => entry.variant_id === item.variant_id);
                 const quantityInCart = cartItem?.quantity ?? 0;
                 const isMaxed = quantityInCart >= item.stock;
@@ -277,7 +316,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
             </div>
           </section>
 
-          <section className="p-4 sm:p-6 lg:min-h-0 lg:overflow-y-auto">
+          <section className={cn('p-4 sm:p-6 lg:min-h-0 lg:overflow-y-auto', isMobile && step !== 'payment' && 'hidden')}>
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-semibold">Sale cart</h3>
@@ -304,7 +343,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                       <button
                         type="button"
                         onClick={() => removeItem(item.variant_id)}
-                        className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                        className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive max-md:-m-2 max-md:p-3.5"
                         aria-label={`Remove ${item.product_name}`}
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.8} />
@@ -465,24 +504,26 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
         </div>
 
         {/* Always visible: what to take at the counter, any error, and the buttons. */}
-        <DialogFooter className="flex-col gap-3 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="min-w-0 sm:mr-auto">
-            {cart.length > 0 && (
+        <DialogFooter className="flex-col gap-3 border-t px-4 py-4 max-md:items-center max-md:justify-between sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="min-w-0 max-md:flex-1 sm:mr-auto">
+            {(cart.length > 0 || isMobile) && (
               <p className="text-sm">
-                <span className="text-muted-foreground">{voucher ? 'Take at the counter' : 'Total'} </span>
-                <span className="font-semibold tabular-nums">{formatMoney(voucher ? takeAtCounter : total)}</span>
+                <span className="text-muted-foreground max-md:block max-md:text-xs">{voucher ? 'Take at the counter' : 'Total'}{isMobile && itemCount > 0 && ` · ${itemCount} item${itemCount === 1 ? '' : 's'}`} </span>
+                <span className="font-semibold tabular-nums max-md:text-lg max-md:leading-tight">{formatMoney(voucher ? takeAtCounter : total)}</span>
               </p>
             )}
             <ErrorNotice className="mt-2 sm:mt-1">{error}</ErrorNotice>
           </div>
           <div className="flex gap-2 sm:justify-end">
-            <Button variant="outline" onClick={() => close(false)} disabled={createSale.isPending}>
+            <Button variant="outline" className="max-md:hidden" onClick={() => close(false)} disabled={createSale.isPending}>
               Cancel
             </Button>
-            <Button onClick={completeSale} disabled={cart.length === 0 || createSale.isPending}>
+            {isMobile && step === 'items' ? (
+              <Button className="h-12 px-6 text-base" onClick={() => setStep('payment')} disabled={cart.length === 0}>Continue</Button>
+            ) : <Button className="max-md:h-12 max-md:px-6 max-md:text-base" onClick={completeSale} disabled={cart.length === 0 || createSale.isPending}>
               {createSale.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
               {createSale.isPending ? 'Recording sale…' : 'Complete sale'}
-            </Button>
+            </Button>}
           </div>
         </DialogFooter>
       </DialogContent>
