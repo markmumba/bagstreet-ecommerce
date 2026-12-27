@@ -2,9 +2,22 @@ import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 
 import { cn } from "@/lib/utils"
+import { useOverlayHistory } from "@/lib/overlay-history"
 
+/** A menu beside its button; on phones, a sheet of actions at the bottom of the screen. */
 function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const [open, setOpen] = React.useState(false)
+  useOverlayHistory(open, () => setOpen(false))
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" open={open} onOpenChange={setOpen} {...props} />
+}
+
+/** What the actions apply to. Only on phones, where the sheet covers the row it came from. */
+function DropdownMenuPhoneTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <DropdownMenuPrimitive.Label className="truncate px-4 pb-2 pt-3 text-sm font-semibold md:hidden">
+      {children}
+    </DropdownMenuPrimitive.Label>
+  )
 }
 
 function DropdownMenuTrigger(props: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
@@ -24,7 +37,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "ui-popover bg-popover text-popover-foreground z-50 min-w-[12rem] overflow-hidden rounded-xl border p-1 shadow-[var(--shadow-dropdown)]",
+          "ui-popover phone-choices bg-popover text-popover-foreground z-50 min-w-[12rem] overflow-hidden rounded-xl border p-1 shadow-[var(--shadow-dropdown)]",
           className
         )}
         {...props}
@@ -62,4 +75,4 @@ function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typ
   )
 }
 
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator }
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuPhoneTitle, DropdownMenuSeparator }

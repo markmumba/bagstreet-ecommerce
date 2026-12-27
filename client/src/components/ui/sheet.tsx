@@ -5,9 +5,21 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { focusContent, PhonePageBack, usePhoneClose } from "@/components/ui/dialog"
+import { useIsMobile } from "@/hooks/use-mobile"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({
+  dirty,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root> & { dirty?: boolean }) {
+  const { handleOpenChange, discardPrompt } = usePhoneClose({ open: props.open, onOpenChange, dirty })
+  return (
+    <>
+      <SheetPrimitive.Root data-slot="sheet" onOpenChange={handleOpenChange} {...props} />
+      {dirty && props.open && discardPrompt}
+    </>
+  )
 }
 
 function SheetTrigger({
@@ -54,6 +66,8 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  // A side panel has no room to be a panel on a phone: there it is a full-screen page.
+  const isPhonePage = useIsMobile() && side === "right"
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -70,12 +84,15 @@ function SheetContent({
             "inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
             "inset-x-0 bottom-0 h-auto border-t",
-          className
+          className,
+          side === "right" && "phone-page max-md:outline-none"
         )}
+        onOpenAutoFocus={isPhonePage ? focusContent : undefined}
         {...props}
       >
+        {isPhonePage && <PhonePageBack />}
         {children}
-        {showCloseButton && (
+        {showCloseButton && !isPhonePage && (
           <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
             <XIcon className="size-4" />
             <span className="sr-only">Close</span>
