@@ -59,8 +59,8 @@ function ReviewsPage() {
           </p>
         </div>
 
-        <section className="min-w-0 rounded-xl border bg-card max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
-          <div className="flex flex-wrap gap-1 border-b px-4 py-3 max-md:grid max-md:grid-cols-[1fr_1fr_1.2fr] max-md:px-3" role="group" aria-label="Show reviews">
+        <section className="min-w-0 rounded-xl border bg-card phone-plain">
+          <div className="flex flex-wrap gap-1 border-b px-4 py-3 max-md:grid max-md:grid-cols-[1fr_1fr_1.2fr] max-md:border-0 max-md:px-0 max-md:pt-0" role="group" aria-label="Show reviews">
             {TABS.map((t) => (
               <Button key={t.status} size="sm" variant={status === t.status ? 'default' : 'ghost'} className="h-8"
                 aria-pressed={status === t.status} onClick={() => list.update({ status: t.status })}>
@@ -75,7 +75,7 @@ function ReviewsPage() {
             ))}
           </div>
 
-          <div className="divide-y">
+          <div className="phone-cards md:divide-y">
             {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading reviews…</p>}
             {isError && (
               <div className="flex flex-col items-start gap-3 p-4">
@@ -94,7 +94,7 @@ function ReviewsPage() {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm max-md:border-0 max-md:px-0">
               <span className="text-muted-foreground">Page {page} of {totalPages}</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>

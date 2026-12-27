@@ -241,7 +241,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                   {catalog.map((item) => {
                     const inSale = cart.find((entry) => entry.variant_id === item.variant_id)?.quantity ?? 0;
                     return (
-                      <li key={item.variant_id} className={cn('flex items-center gap-3 py-3 pl-4 pr-2', inSale > 0 && 'bg-primary/5')}>
+                      <li key={item.variant_id} data-selected={inSale > 0 || undefined} className="flex items-center gap-3 py-3 pl-4 pr-2">
                         <div className="size-12 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border">
                           {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
                         </div>
