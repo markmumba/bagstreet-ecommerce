@@ -9,6 +9,8 @@ import { ProductsDataTable, type ProductRowActions } from '@/components/products
 import { VariantsSheet } from '@/components/products/VariantsSheet';
 import { PairingsSheet } from '@/components/products/PairingsSheet';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { PhoneFilterChoices, PhoneFilters, PhoneHeader, PhoneHeaderButton, PhonePager, PhoneSearch } from '@/components/layout/phone';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CsvImportDialog } from '@/components/import/CsvImportDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, Plus, Star, StarOff, Tag, Upload, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CheckSquare, Eye, EyeOff, MoreHorizontal, Plus, Star, StarOff, Tag, Upload, X, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/format';
 import { toast } from '@/lib/toast';
@@ -45,6 +47,17 @@ const VIEWS: { value: '' | ProductListView; label: string }[] = [
   { value: 'hidden', label: 'Hidden' },
 ];
 
+const SORT_LABELS: Record<ProductListSort, string> = {
+  name_asc: 'Name A–Z',
+  name_desc: 'Name Z–A',
+  price_asc: 'Lowest price',
+  price_desc: 'Highest price',
+  stock_asc: 'Least stock',
+  stock_desc: 'Most stock',
+  newest: 'Newest',
+  oldest: 'Oldest',
+};
+
 const asView = (value: unknown): ProductListView | undefined =>
   (PRODUCT_LIST_VIEWS as readonly unknown[]).includes(value) ? value as ProductListView : undefined;
 const asSort = (value: unknown): ProductListSort =>
@@ -67,6 +80,8 @@ function ProductsPage() {
     message: string;
   } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Phones: rows get tick boxes only once "Select products" is chosen.
+  const [selecting, setSelecting] = useState(false);
   const [bulkSaleOpen, setBulkSaleOpen] = useState(false);
   const [bulkSaleForm, setBulkSaleForm] = useState({ percent: '', ends_at: '' });
   const [bulkSaleError, setBulkSaleError] = useState('');
@@ -155,6 +170,13 @@ function ProductsPage() {
     },
   };
 
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  };
+  const clearFilters = () => { setSearch(''); list.update({ view: '', category: '', q: '' }); };
+  const productCount = `${total} product${total === 1 ? '' : 's'}`;
+
   /** Runs one change per selected product; reports how many worked. */
   const runBulk = async (label: string, change: (product: Product) => Promise<unknown>, targets: Product[] = selected) => {
     if (targets.length === 0) return;
@@ -164,7 +186,7 @@ function ProductsPage() {
     const failed = results.filter((r) => r.status === 'rejected').length;
     if (failed === 0) {
       toast.success(`${label}: ${targets.length} product${targets.length === 1 ? '' : 's'}`);
-      setSelectedIds(new Set());
+      stopSelecting();
     } else {
       toast.error(`${label}: ${failed} of ${targets.length} didn’t save. Try those again.`);
     }
@@ -260,10 +282,52 @@ function ProductsPage() {
 
   const formatPrice = (price: number) => formatMoney(price);
 
+  const categorySelect = (
+    <Select value={categoryId ?? 'all'} onValueChange={(v) => list.update({ category: v === 'all' ? '' : v })}>
+      <SelectTrigger className="h-9 w-full sm:w-44" aria-label="Category">
+        <SelectValue placeholder="All categories" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All categories</SelectItem>
+        {categories?.map((c: CategoryResponse) => (
+          <SelectItem key={c.id} value={c.id}>{c.parent_name ? `${c.parent_name} › ${c.name}` : c.name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const toggleFeaturedSelected = () => runBulk(allFeatured ? 'Removed from featured' : 'Featured', (p) => toggleFeaturedMutation.mutateAsync({ id: p.id, is_featured: !allFeatured }));
+  const toggleVisibleSelected = () => runBulk(allHidden ? 'Back in the shop' : 'Hidden from the shop', (p) => updateMutation.mutateAsync({ id: p.id, data: { is_active: allHidden } }));
+  const openBulkSale = () => { setBulkSaleForm({ percent: '', ends_at: '' }); setBulkSaleError(''); setBulkSaleOpen(true); };
+
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-5 p-4 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <PhoneHeader title={selecting ? `${selected.length} selected` : 'Products'}>
+        {selecting ? <Button variant="ghost" onClick={stopSelecting}>Done</Button> : (
+          <>
+            <PhoneHeaderButton label="New product" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => setSelecting(true)}><CheckSquare />Select products</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload />Import CSV</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </PhoneHeader>
+      {selecting && (
+        <div role="region" aria-label="Bulk actions" className="phone-selection-bar md:hidden">
+          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleFeaturedSelected}>
+            {allFeatured ? <StarOff /> : <Star />}{allFeatured ? 'Unfeature' : 'Feature'}
+          </Button>
+          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={openBulkSale}><Tag />Put on sale</Button>
+          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleVisibleSelected}>
+            {allHidden ? <Eye /> : <EyeOff />}{allHidden ? 'Show' : 'Hide'}
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-col gap-5 p-4 max-md:gap-3 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 max-md:hidden">
           <div>
             <h1 className="text-2xl font-semibold leading-tight">Products</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -282,7 +346,26 @@ function ProductsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <PhoneSearch value={search} onChange={setSearch} label="Search products by name or SKU" placeholder="Search name or SKU">
+          <PhoneFilters
+            active={Number(Boolean(view)) + Number(Boolean(categoryId)) + Number(sort !== 'name_asc')}
+            onClear={() => list.update({ view: '', category: '', sort: 'name_asc' })}
+            resultLabel={productCount}
+          >
+          <PhoneFilterChoices label="Show" value={view ?? ''} onChange={(next) => list.update({ view: next })}
+            options={VIEWS.map((v) => ({ ...v, count: counts?.[v.value || 'all'] }))} />
+          <div className="space-y-2"><p className="text-sm font-medium">Category</p>{categorySelect}</div>
+          <PhoneFilterChoices label="Sort by" value={sort} onChange={(next) => list.update({ sort: next })}
+            options={PRODUCT_LIST_SORTS.map((value) => ({ value, label: SORT_LABELS[value] }))} />
+          </PhoneFilters>
+        </PhoneSearch>
+        {!isLoading && !error && (
+          <p className="text-[13px] text-muted-foreground md:hidden">
+            {[productCount, view && VIEWS.find((v) => v.value === view)?.label, categoryId && getCategoryName(categoryId)].filter(Boolean).join(' · ')}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3 max-md:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <Input
               type="search"
@@ -294,17 +377,7 @@ function ProductsPage() {
               onChange={(e) => setSearch(e.target.value)}
               className="h-9 w-full sm:w-64"
             />
-            <Select value={categoryId ?? 'all'} onValueChange={(v) => list.update({ category: v === 'all' ? '' : v })}>
-              <SelectTrigger className="h-9 w-full sm:w-44" aria-label="Category">
-                <SelectValue placeholder="All categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
-                {categories?.map((c: CategoryResponse) => (
-                  <SelectItem key={c.id} value={c.id}>{c.parent_name ? `${c.parent_name} › ${c.name}` : c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {categorySelect}
           </div>
 
           {/* Selecting swaps the views for bulk actions in the same spot, so rows never move under the pointer. */}
@@ -312,17 +385,17 @@ function ProductsPage() {
             <div role="region" aria-label="Bulk actions" className="flex h-9 items-center gap-1 no-scrollbar overflow-x-auto whitespace-nowrap rounded-full border border-primary/30 bg-primary/5 pl-4 pr-1">
               <span className="mr-auto pr-2 text-sm font-medium tabular-nums">{selected.length} selected</span>
               <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
-                onClick={() => runBulk(allFeatured ? 'Removed from featured' : 'Featured', (p) => toggleFeaturedMutation.mutateAsync({ id: p.id, is_featured: !allFeatured }))}>
+                onClick={toggleFeaturedSelected}>
                 {allFeatured ? <StarOff className="h-4 w-4" /> : <Star className="h-4 w-4" />}
                 {allFeatured ? 'Remove from featured' : 'Feature'}
               </Button>
               <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
-                onClick={() => { setBulkSaleForm({ percent: '', ends_at: '' }); setBulkSaleError(''); setBulkSaleOpen(true); }}>
+                onClick={openBulkSale}>
                 <Tag className="h-4 w-4" />
                 Put on sale
               </Button>
               <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
-                onClick={() => runBulk(allHidden ? 'Back in the shop' : 'Hidden from the shop', (p) => updateMutation.mutateAsync({ id: p.id, data: { is_active: allHidden } }))}>
+                onClick={toggleVisibleSelected}>
                 {allHidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 {allHidden ? 'Show in shop' : 'Hide from shop'}
               </Button>
@@ -373,13 +446,15 @@ function ProductsPage() {
             onSelectionChange={setSelectedIds}
             actions={actions}
             isFiltered={isFiltered}
-            onClearFilters={() => { setSearch(''); list.update({ view: '', category: '', q: '' }); }}
+            onClearFilters={clearFilters}
             onCreateNew={handleCreate}
+            selecting={selecting}
           />
         )}
 
+        <PhonePager page={page} totalPages={totalPages} onPageChange={setPage} />
         {totalPages > 1 && (
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between max-md:hidden">
             <p className="text-sm tabular-nums text-muted-foreground">Page {page} of {totalPages} · {total} products</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setPage(page - 1)} disabled={page <= 1}>Previous</Button>
@@ -393,6 +468,7 @@ function ProductsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         product={editingProduct}
+        onOpenStock={actions.openStock}
       />
 
       <CsvImportDialog

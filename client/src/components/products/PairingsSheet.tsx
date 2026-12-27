@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PairedProductSummary, ProductResponse } from 'shared';
 import { ArrowDown, ArrowUp, ImageIcon, Plus, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -22,14 +22,15 @@ interface PairingsSheetProps {
 
 /** "Goes well with": staff picks shown first in "Complete the look" on the product page. */
 export function PairingsSheet({ open, onOpenChange, product }: PairingsSheetProps) {
+  const [dirty, setDirty] = useState(false);
   const productId = open ? product?.id ?? null : null;
   const { data, isLoading, error, refetch } = useProductPairings(productId);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto px-4 sm:max-w-lg sm:px-6">
+    <Sheet open={open} onOpenChange={onOpenChange} dirty={dirty}>
+      <SheetContent side="right" className="w-full overflow-y-auto px-4 sm:max-w-lg sm:px-6 phone-page-padded">
         <SheetHeader className="px-0 pb-2">
-          <SheetTitle className="pr-6">Goes well with {product?.name ?? 'this product'}</SheetTitle>
+          <SheetTitle className="md:pr-6">Goes well with {product?.name ?? 'this product'}</SheetTitle>
           <SheetDescription>
             Shown first in “Complete the look” on this product’s page, in this order.
           </SheetDescription>
@@ -47,6 +48,7 @@ export function PairingsSheet({ open, onOpenChange, product }: PairingsSheetProp
             key={product.id}
             product={product}
             initial={data.pairings}
+            onDirtyChange={setDirty}
             onDone={() => onOpenChange(false)}
           />
         )}
@@ -66,13 +68,19 @@ function toSummary(p: ProductResponse): PairedProductSummary {
 }
 
 function PairingsEditor({
-  product, initial, onDone,
+  product, initial, onDirtyChange, onDone,
 }: {
   product: ProductResponse;
   initial: PairedProductSummary[];
+  onDirtyChange: (dirty: boolean) => void;
   onDone: () => void;
 }) {
   const [picks, setPicks] = useState<PairedProductSummary[]>(initial);
+  const dirty = picks.map((p) => p.id).join() !== initial.map((p) => p.id).join();
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [search, setSearch] = useState('');
   const [saveError, setSaveError] = useState('');
   const query = useDebouncedValue(search.trim(), 300);
@@ -111,7 +119,7 @@ function PairingsEditor({
   };
 
   return (
-    <div className="flex flex-col gap-6 pb-6">
+    <div className="flex flex-col gap-6 pb-6 max-md:flex-1 max-md:pb-0">
       <section aria-labelledby="pairings-current" className="space-y-2">
         <h3 id="pairings-current" className="text-sm font-semibold">
           Chosen ({picks.length} of {MAX_PAIRINGS})
@@ -204,8 +212,8 @@ function PairingsEditor({
 
       <ErrorNotice>{saveError}</ErrorNotice>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={onDone} disabled={saveMutation.isPending}>Cancel</Button>
+      <div className="phone-footer flex justify-end gap-2">
+        <Button variant="outline" className="max-md:hidden" onClick={onDone} disabled={saveMutation.isPending}>Cancel</Button>
         <Button onClick={save} disabled={saveMutation.isPending}>
           {saveMutation.isPending ? 'Saving…' : 'Save'}
         </Button>
