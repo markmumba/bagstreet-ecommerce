@@ -88,7 +88,7 @@ export function IssueVoucherForm({ onIssued, onDirtyChange }: {
           <div className="space-y-2">
             <Label htmlFor="voucher-reference">Transaction code</Label>
             <Input id="voucher-reference" value={form.reference} onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value.toUpperCase() }))}
-              placeholder="Optional" maxLength={100} spellCheck={false} autoComplete="off" />
+              placeholder="Optional" maxLength={100} autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">

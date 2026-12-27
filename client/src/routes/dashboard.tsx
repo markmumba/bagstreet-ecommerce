@@ -349,7 +349,7 @@ function OrderQueueCard({
               <div key={order.id} className="relative flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   {/* Phones: the whole row opens the order. */}
-                  <Link to="/orders" search={{ order_id: order.id }} aria-label={`Open order ${order.order_number ?? order.id}`} className="absolute inset-0 md:hidden" />
+                  <Link to="/orders" search={{ order_id: order.id }} aria-label={`Open order ${order.order_number ?? order.id}`} className="nav-link absolute inset-0 rounded-lg active:bg-foreground/5 md:hidden" />
                   <div className="flex min-w-0 items-center gap-2 max-md:flex-wrap max-md:gap-1.5">
                     <p className="truncate text-sm font-medium max-md:mr-auto">{order.order_number ?? `#${order.id.padStart(6, '0')}`}</p>
                     <Badge variant={statusVariant(order.status)}>{statusLabel(order.status)}</Badge>
@@ -522,7 +522,7 @@ function OperationsBrief({ overview }: { overview: DashboardOverview }) {
             <Link
               key={row.label}
               to={row.href}
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors max-md:min-h-12 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
+              className="nav-link flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors max-md:min-h-12 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
             >
               <row.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.7} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.label}</span>

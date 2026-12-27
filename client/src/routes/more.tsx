@@ -14,7 +14,7 @@ function MorePage() {
   const navigate = useNavigate();
   const tabs = tabsFor(user?.role);
   const pages = navigationFor(user?.role).filter((item) => !tabs.includes(item));
-  const row = 'flex min-h-14 w-full items-center gap-4 px-4 text-left text-[15px] active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+  const row = 'nav-link flex min-h-14 w-full items-center gap-4 px-4 text-left text-[15px] active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
   return (
     <DashboardLayout>

@@ -206,6 +206,12 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.8} />
               <Input
                 id="walk-in-search"
+                type={isMobile ? 'search' : 'text'}
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onKeyDown={(event) => { if (isMobile && event.key === 'Enter') event.currentTarget.blur(); }}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search by product name or SKU…"
@@ -411,7 +417,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                 ) : (
                   <div className="flex gap-2">
                     <Input id="walk-in-voucher" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-                      placeholder="Optional: BGST-…" className="font-mono" maxLength={40} autoComplete="off" spellCheck={false} />
+                      placeholder="Optional: BGST-…" className="font-mono" maxLength={40} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} />
                     <Button type="button" variant="outline" disabled={!voucherCode.trim() || voucherLookup.isPending}
                       onClick={() => voucherLookup.mutate(voucherCode.trim())}>
                       Apply

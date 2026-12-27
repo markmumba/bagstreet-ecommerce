@@ -133,7 +133,8 @@ function SidebarProvider({
           data-slot="sidebar-wrapper"
           style={
             {
-              "--sidebar-width": SIDEBAR_WIDTH,
+              // Wider by the notch when a phone is on its side.
+              "--sidebar-width": `calc(${SIDEBAR_WIDTH} + env(safe-area-inset-left, 0px))`,
               "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
               ...style,
             } as React.CSSProperties

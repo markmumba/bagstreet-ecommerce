@@ -262,7 +262,9 @@
   text-align: right;
   transition: background-color 120ms ease-out;
 }
-.cell-action:hover { background: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .cell-action:hover { background: var(--muted); }
+}
 .cell-action:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 /* Row selection checkbox: same look in every browser and theme. */
@@ -280,7 +282,9 @@
   vertical-align: middle;
   transition: background-color 100ms ease-out, border-color 100ms ease-out;
 }
-.select-box:hover { border-color: var(--primary); }
+@media (hover: hover) and (pointer: fine) {
+  .select-box:hover { border-color: var(--primary); }
+}
 .select-box:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .select-box:disabled { cursor: default; opacity: 0.4; }
 .select-box:checked,
@@ -305,31 +309,60 @@
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* The admin only has a light theme, so built-in controls (date pickers, scrollbars) stay light too. */
+:root { color-scheme: light; }
+
 /*
- * Phone layout (below 768px, same as useIsMobile). These rules sit outside Tailwind's layers on
- * purpose, so they win over the desktop utilities on the same elements.
+ * Touch screens of any size: phones either way up, and tablets. Outside Tailwind's layers so these
+ * win over the utilities.
  */
-@media (max-width: 767px) {
+@media (pointer: coarse), (max-width: 767px) {
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }
   button, a, label, [role="button"], [role="menuitem"], [role="option"] { touch-action: manipulation; }
-  button, [role="button"], [role="menuitem"], [role="option"] {
+  button, [role="button"], [role="menuitem"], [role="option"], .nav-link {
     -webkit-user-select: none;
     user-select: none;
   }
+  /* Holding a navigation link shouldn't open the browser's link preview. */
+  .nav-link { -webkit-touch-callout: none; }
 
-  /* A fingertip needs 44px; iOS zooms into fields with text under 16px. */
+  /* The tap flash is off, so anything without a pressed style of its own gets one here. */
+  :is(a, button):not(.ui-press, .phone-sheet-handle, [class*="active:"]):active { opacity: 0.6; }
+  :is([role="menuitem"], [role="option"]):active { background: var(--accent); }
+
+  /* iOS zooms into fields with text under 16px. */
+  input, textarea, select { font-size: 16px; }
+}
+
+/* Wider screens with a notch or home bar (a phone on its side); the insets are 0 everywhere else. */
+@media (min-width: 768px) {
+  .phone-screen {
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  [data-slot="sidebar"][data-state="collapsed"] ~ .phone-screen { padding-left: env(safe-area-inset-left, 0px); }
+  [data-slot="sidebar-inner"] { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .ui-sheet[data-side="right"] { border-right: env(safe-area-inset-right, 0px) solid var(--background); }
+}
+
+/*
+ * Phone layout (below 768px, same as useIsMobile). These rules sit outside Tailwind's layers on
+ * purpose, so they win over the desktop utilities on the same elements.
+ */
+@media (max-width: 767px) {
+  /* A fingertip needs 44px. */
   [data-slot="button"] { min-height: 44px; min-width: 44px; }
-  [data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], select, input, textarea { font-size: 16px; }
+  [data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"] { font-size: 16px; }
   [data-slot="input"], [data-slot="select-trigger"], select { min-height: 44px; }
   [data-slot="select-trigger"] > [data-slot="select-value"] { margin-right: auto; text-align: left; }
   input[type="checkbox"]:not(.select-box):not([role="switch"]) { width: 22px; height: 22px; flex-shrink: 0; }
   .select-box { width: 22px; height: 22px; border-radius: 9999px; }
 
   /* The screen itself: a header per page, and the bottom bar. */
-  .phone-screen { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .phone-screen { padding: 0 env(safe-area-inset-right, 0px) calc(56px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }
   .phone-header {
     position: sticky;
     top: 0;
@@ -344,7 +377,7 @@
     z-index: 40;
     display: flex;
     height: calc(56px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     border-top: 1px solid var(--border);
     background: var(--background);
   }
@@ -392,7 +425,9 @@
     max-height: none;
     padding: 0 var(--page-x);
     translate: none;
-    border: 0;
+    /* Keeps content, header and save bar clear of a notch at the side. */
+    border: solid var(--background);
+    border-width: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     border-radius: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;

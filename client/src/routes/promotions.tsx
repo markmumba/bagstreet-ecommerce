@@ -142,6 +142,7 @@ function PromotionsPage() {
                       spellCheck={false}
                       autoComplete="off"
                       autoCapitalize="characters"
+                      autoCorrect="off"
                       className="h-10 flex-1"
                       required
                     />
