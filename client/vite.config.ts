@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import { launchScreens } from "./vite-plugins/launch-screens";
+import { offlineFiles } from "./vite-plugins/offline-files";
 
 export default defineConfig({
 	plugins: [
@@ -13,6 +15,8 @@ export default defineConfig({
 		}),
 		react(),
 		tailwindcss(),
+		launchScreens(),
+		offlineFiles(),
 	],
 	resolve: {
 		alias: {

@@ -7,6 +7,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { closeOverlays } from "@/lib/overlay-history";
 import { phonePageTransition } from "@/lib/phone-motion";
 import { onNotificationTap } from "@/lib/push";
+import { keepUpToDate } from "@/lib/app-updates";
 import "./index.css";
 
 const queryClient = createQueryClient();
@@ -19,6 +20,11 @@ const router = createRouter({ routeTree, defaultViewTransition: phonePageTransit
 
 onNotificationTap(async (link) => {
 	if (await closeOverlays()) router.history.push(link);
+});
+
+keepUpToDate({
+	onPageChange: (typedIsGone) => router.subscribe("onResolved", ({ pathChanged }) => { if (pathChanged) typedIsGone(); }),
+	isSaving: () => queryClient.isMutating() > 0,
 });
 
 // Register the router instance for type safety

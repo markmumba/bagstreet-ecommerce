@@ -79,6 +79,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [accountMenuOpen]);
 
   if (isLoading) {
+    // The splash from index.html, until the session is back.
+    if (isMobile) return <div role="status" aria-label="Loading" className="splash"><img src="/icon-192.png" alt="" /></div>;
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div role="status" aria-label="Loading" className="h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
