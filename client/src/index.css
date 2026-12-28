@@ -365,7 +365,7 @@
   .select-box { width: 22px; height: 22px; border-radius: 9999px; }
 
   /*
-   * Text sizes on phones, a step under the wider screens: 18 page title, 17 section title, 15 the
+   * Text sizes on phones, a step under the wider screens: 22 title of a tab, 18 of a page under one, 17 section title, 15 the
    * first line of a row, 14 other text, 13 details. Fields stay at 16 (iOS zooms into smaller ones).
    */
   :root {
@@ -421,8 +421,19 @@
     top: 0;
     z-index: 40;
     padding-top: env(safe-area-inset-top, 0px);
-    border-bottom: 1px solid var(--border);
     background: var(--background);
+  }
+  /*
+   * No line under the header: it is one white surface with the clock above and the page below. What
+   * scrolls up fades out here. At rest this lies over the page's own top padding, so it can't be seen.
+   */
+  .phone-header::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 1rem;
+    background: linear-gradient(var(--background), transparent);
+    pointer-events: none;
   }
   .phone-tabs {
     position: fixed;

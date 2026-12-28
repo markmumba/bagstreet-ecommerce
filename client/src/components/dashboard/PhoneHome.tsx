@@ -10,7 +10,7 @@ import { WalkInSaleDialog } from '@/components/orders/WalkInSaleDialog';
 import { Button } from '@/components/ui/button';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
 import { useDashboardOverview, type DashboardOverview } from '@/hooks/useDashboard';
-import { formatMoney, formatNumber, formatRelative } from '@/lib/format';
+import { formatMoney, formatNumber, formatRelative, formatWeekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const money = (value: number) => formatMoney(value, { whole: true });
@@ -26,7 +26,8 @@ export function PhoneHome() {
 
   return (
     <DashboardLayout>
-      <PhoneHeader title="Home">
+      {/* The bottom bar already says Home; the day is what "today" below refers to. */}
+      <PhoneHeader title={formatWeekday(new Date())}>
         <PhoneHeaderButton label="Refresh" onClick={() => void refetch()} disabled={isFetching}>
           <RefreshCw className={cn(isFetching && 'animate-spin')} />
         </PhoneHeaderButton>
