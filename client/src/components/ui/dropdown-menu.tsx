@@ -1,6 +1,7 @@
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 
+import { useOffline } from "@/lib/connection"
 import { cn } from "@/lib/utils"
 import { useOverlayHistory } from "@/lib/overlay-history"
 
@@ -49,10 +50,18 @@ function DropdownMenuContent({
 function DropdownMenuItem({
   className,
   variant = "default",
+  needsInternet = false,
+  disabled,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
+  variant?: "default" | "destructive"
+  /** Switched off while there is no internet. */
+  needsInternet?: boolean
+}) {
+  const offline = useOffline()
   return (
     <DropdownMenuPrimitive.Item
+      disabled={disabled || (needsInternet && offline)}
       data-slot="dropdown-menu-item"
       data-variant={variant}
       className={cn(

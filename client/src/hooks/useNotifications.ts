@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsService } from '@/services/notifications.service';
 import { apiClient } from '@/services/api';
+import { onBackOnline } from '@/lib/connection';
 
 export const notificationKeys = {
     all: ['notifications'] as const,
@@ -57,14 +58,23 @@ export function useNotificationStream() {
             es.addEventListener('init', onNotification);
             es.onerror = () => {
                 es?.close();
-                retry = setTimeout(() => apiClient.refreshSession().then(connect), 5000);
+                retry = setTimeout(reconnect, 5000);
             };
         };
+        // Without internet there is nothing to do until it is back.
+        const reconnect = () => { apiClient.refreshSession().then(connect).catch(() => {}); };
+        const start = () => { apiClient.restoreSession().then(() => connect(apiClient.getAuthToken())).catch(() => {}); };
 
-        connect(apiClient.getAuthToken());
+        start();
+        const stopWaiting = onBackOnline(() => {
+            clearTimeout(retry);
+            es?.close();
+            start();
+        });
 
         return () => {
             stopped = true;
+            stopWaiting();
             clearTimeout(retry);
             es?.close();
         };

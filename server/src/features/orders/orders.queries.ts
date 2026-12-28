@@ -124,6 +124,8 @@ export interface OrderDraft {
     policyAcceptance?: { accepted: true; version: string };
     /** Online checkout only: enforce per-customer order limits (see order-limits.ts). */
     customerLimits?: { phone: string; email: string | null };
+    /** A walk-in sale's own key, so sending it twice records it once (see createWalkInSale). */
+    sale?: { key: string; fingerprint: string };
     /** A walk-in sale's payment, recorded at the counter. */
     payment?: {
         provider: string;
@@ -212,6 +214,12 @@ export const ordersQueries = {
         return order;
     },
 
+    /** The order a shop sale already made, if it was sent before. */
+    findBySaleKey: async (key: string): Promise<(OrderRow & { sale_fingerprint: string }) | undefined> => {
+        const [order] = await sql<(OrderRow & { sale_fingerprint: string })[]>`SELECT * FROM orders WHERE sale_key = ${key}`;
+        return order;
+    },
+
     /** The order's lines; a gift voucher purchase shows the voucher as its one line. */
     findItemsByOrderId: async (orderId: number): Promise<OrderItemRow[]> => {
         return await sql<OrderItemRow[]>`
@@ -277,7 +285,8 @@ export const ordersQueries = {
                 INSERT INTO orders(
                     user_id, order_number, total_amount, shipping_address, shipping_location_id, shipping_cost,
                     notes, discount_code, discount_amount, customer_name, customer_phone, customer_email,
-                    status, payment_status, order_source, paid_at, voucher_id, voucher_amount, voucher_last4, delivered_at
+                    status, payment_status, order_source, paid_at, voucher_id, voucher_amount, voucher_last4, delivered_at,
+                    sale_key, sale_fingerprint
                 )
                 VALUES (
                     ${userId}, ${orderNumber}, ${draft.totalAmount}, ${toJsonbParam(shippingAddress)}::jsonb,
@@ -285,7 +294,8 @@ export const ordersQueries = {
                     ${draft.discountCode}, ${draft.discountAmount}, ${draft.customerName}, ${draft.customerPhone}, ${customerEmail},
                     ${start.status}, ${start.payment}, ${draft.orderSource ?? ORDER_SOURCE.ONLINE}, ${paidAt},
                     ${draft.voucher?.id ?? null}, ${draft.voucher?.amount ?? 0}, ${draft.voucher?.last4 ?? null},
-                    ${start.status === ORDER_STATUS.DELIVERED ? new Date().toISOString() : null}
+                    ${start.status === ORDER_STATUS.DELIVERED ? new Date().toISOString() : null},
+                    ${draft.sale?.key ?? null}, ${draft.sale?.fingerprint ?? null}
                 )
                 RETURNING *
             `;

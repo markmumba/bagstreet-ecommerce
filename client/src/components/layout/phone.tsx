@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuPhoneTitle, DropdownMenu
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { NotificationBell } from './NotificationBell';
+import { OfflineNotice } from './OfflineNotice';
 import { tabsFor } from './navigation';
 
 /*
@@ -34,6 +35,7 @@ export function PhoneHeader({ title, children }: { title: string; children?: Rea
         {children}
         <NotificationBell />
       </div>
+      <OfflineNotice />
     </header>
   );
 }

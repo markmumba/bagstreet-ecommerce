@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { categoriesService, type CategoryListParams } from '@/services/categories.service';
 import type { CategoryRequest } from 'shared';
 import { ADMIN_STALE_MS } from '@/lib/query-client';
@@ -25,14 +25,14 @@ export function useCategories(params?: CategoryListParams) {
 
 /** Simple array — use in dropdowns/selects (fetches up to 200) */
 export function useCategoryOptions() {
-  return useQuery({
-    queryKey: categoryKeys.list({ limit: 200 }),
-    queryFn: async () => {
-      return (await categoriesService.getAll({ limit: 200 })).items;
-    },
-    staleTime: ADMIN_STALE_MS,
-  });
+  return useQuery(categoryOptionsQuery);
 }
+
+export const categoryOptionsQuery = queryOptions({
+  queryKey: categoryKeys.list({ limit: 200 }),
+  queryFn: async () => (await categoriesService.getAll({ limit: 200 })).items,
+  staleTime: ADMIN_STALE_MS,
+});
 
 /** Category tree — use for hierarchical selects/filters */
 export function useCategoryTree() {

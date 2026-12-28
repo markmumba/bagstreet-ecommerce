@@ -8,6 +8,7 @@ import { closeOverlays } from "@/lib/overlay-history";
 import { phonePageTransition } from "@/lib/phone-motion";
 import { onNotificationTap } from "@/lib/push";
 import { keepUpToDate } from "@/lib/app-updates";
+import { openSavedData } from "@/lib/saved-data";
 import "./index.css";
 
 const queryClient = createQueryClient();
@@ -42,7 +43,8 @@ if (!rootElement) {
 	);
 }
 
-if (!rootElement.innerHTML) {
+// What was saved on this device goes on screen first, then the fresh data replaces it.
+void openSavedData(queryClient).then(() => {
 	const root = ReactDOM.createRoot(rootElement);
 	root.render(
 		<StrictMode>
@@ -53,4 +55,4 @@ if (!rootElement.innerHTML) {
 			</QueryClientProvider>
 		</StrictMode>,
 	);
-}
+});

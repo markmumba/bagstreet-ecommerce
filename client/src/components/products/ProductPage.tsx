@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { DropdownMenu, DropdownMenuContent, DropdownMenuPhoneTitle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { formatDate, formatMoney } from '@/lib/format';
 import { noteColor, stockOf } from '@/lib/product-stock';
+import { useOffline } from '@/lib/connection';
 import { cn } from '@/lib/utils';
 import { MenuItems, type ProductRowActions } from './ProductsDataTable';
 
@@ -89,16 +90,16 @@ function Details({ product: listed, categoryName, actions, scrolled }: Omit<Prod
 
         <ul className="phone-list mx-0! pb-4">
           <Row icon={Boxes} title="Stock and sizes" value={`${total} in stock`} onOpen={() => actions.openStock(product)} />
-          <Row icon={Tag} title="Sale price" onOpen={() => actions.openSale(product)}
+          <Row needsInternet icon={Tag} title="Sale price" onOpen={() => actions.openSale(product)}
             value={!onSale ? 'Not on sale' : product.sale_ends_at ? `Until ${formatDate(product.sale_ends_at)}` : 'On sale'} />
-          <Row icon={Link2} title="Goes well with" onOpen={() => actions.openPairings(product)} />
+          <Row needsInternet icon={Link2} title="Goes well with" onOpen={() => actions.openPairings(product)} />
           <SwitchRow icon={Eye} title="Show in the shop" on={product.is_active} onChange={() => actions.toggleVisible(product)} />
           <SwitchRow icon={Star} title="Feature on the homepage" on={product.is_featured} onChange={() => actions.toggleFeatured(product)} />
         </ul>
       </div>
 
       <div className="phone-footer">
-        <Button onClick={() => actions.edit(product)}><Pencil />Edit details</Button>
+        <Button needsInternet onClick={() => actions.edit(product)}><Pencil />Edit details</Button>
         <Button variant="secondary" onClick={() => actions.openStock(product)}><Boxes />Stock</Button>
       </div>
     </>
@@ -158,12 +159,13 @@ function Description({ text }: { text: string }) {
   );
 }
 
-const rowClass = 'flex min-h-14 w-full items-center gap-3.5 px-4 text-left active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const rowClass = 'flex min-h-14 w-full items-center gap-3.5 px-4 text-left active:bg-muted disabled:opacity-40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-function Row({ icon: Icon, title, value, onOpen }: { icon: React.ElementType; title: string; value?: string; onOpen: () => void }) {
+function Row({ icon: Icon, title, value, needsInternet, onOpen }: { icon: React.ElementType; title: string; value?: string; needsInternet?: boolean; onOpen: () => void }) {
+  const offline = useOffline();
   return (
     <li>
-      <button type="button" onClick={onOpen} className={rowClass}>
+      <button type="button" disabled={needsInternet && offline} onClick={onOpen} className={rowClass}>
         <Icon className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
         <span className="flex-1 text-base">{title}</span>
         {value && <span className="text-[15px] tabular-nums text-muted-foreground">{value}</span>}
@@ -174,9 +176,10 @@ function Row({ icon: Icon, title, value, onOpen }: { icon: React.ElementType; ti
 }
 
 function SwitchRow({ icon: Icon, title, on, onChange }: { icon: React.ElementType; title: string; on: boolean; onChange: () => void }) {
+  const offline = useOffline();
   return (
     <li>
-      <button type="button" role="switch" aria-checked={on} onClick={onChange} className={rowClass}>
+      <button type="button" role="switch" disabled={offline} aria-checked={on} onClick={onChange} className={rowClass}>
         <Icon className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
         <span className="flex-1 text-base">{title}</span>
         <span aria-hidden="true" className={cn('h-[30px] w-[50px] rounded-full p-0.5 transition-colors', on ? 'bg-[oklch(0.65_0.17_148)]' : 'bg-[var(--color-border-strong)]')}>

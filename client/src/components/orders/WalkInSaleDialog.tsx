@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Gift, Loader2, Minus, Plus, Search, ShoppingBag, Trash2, Wallet, X } from 'lucide-react';
 import type { OrderResponse, WalkInCatalogItemResponse, WalkInPaymentMethod } from 'shared';
 import { WALK_IN_PAYMENT_METHOD } from 'shared';
@@ -65,6 +65,10 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  // Sent again with the same key, the server returns the sale it already recorded.
+  const saleKey = useRef<string>(undefined);
+  // No answer came back, so the sale may have been recorded.
+  const [unconfirmed, setUnconfirmed] = useState(false);
   // A gift voucher pays what it can; the payment method is for the rest.
   const [voucherCode, setVoucherCode] = useState('');
   const voucherLookup = useLookupGiftVoucher();
@@ -96,6 +100,8 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
     setCustomerEmail('');
     setNotes('');
     setError('');
+    saleKey.current = undefined;
+    setUnconfirmed(false);
     setVoucherCode('');
     voucherLookup.reset();
   };
@@ -163,7 +169,9 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
     }
 
     try {
+      saleKey.current ??= crypto.randomUUID();
       const res = await createSale.mutateAsync({
+        idempotency_key: saleKey.current,
         items: cart.map((item) => ({
           variant_id: Number(item.variant_id),
           quantity: Math.max(1, item.quantity),
@@ -179,7 +187,12 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
       reset();
       onOpenChange(false);
     } catch (err: any) {
-      setError(err?.message ?? 'Failed to record walk-in sale');
+      const noAnswer = err?.code !== 'OFFLINE' && !(err?.status >= 400 && err.status < 500);
+      if (noAnswer || err?.status === 409) setUnconfirmed(true);
+      else if (err?.code !== 'OFFLINE') setUnconfirmed(false);
+      setError(noAnswer
+        ? 'We couldn’t confirm the sale was saved. Tap Complete sale again when you have internet: it won’t be recorded twice.'
+        : err?.message ?? 'Failed to record walk-in sale');
     }
   };
 
@@ -510,7 +523,8 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
         </div>
 
         {/* Always visible: what to take at the counter, any error, and the buttons. */}
-        <DialogFooter className="flex-col gap-3 border-t px-4 py-4 max-md:items-center max-md:justify-between sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <DialogFooter className="flex-col gap-3 border-t px-4 py-4 max-md:flex-wrap max-md:items-center max-md:justify-between sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          {isMobile && <ErrorNotice className="w-full">{error}</ErrorNotice>}
           <div className="min-w-0 max-md:flex-1 sm:mr-auto">
             {(cart.length > 0 || isMobile) && (
               <p className="text-sm">
@@ -518,7 +532,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                 <span className="font-semibold tabular-nums max-md:text-lg max-md:leading-tight">{formatMoney(voucher ? takeAtCounter : total)}</span>
               </p>
             )}
-            <ErrorNotice className="mt-2 sm:mt-1">{error}</ErrorNotice>
+            {!isMobile && <ErrorNotice className="mt-2 sm:mt-1">{error}</ErrorNotice>}
           </div>
           <div className="flex gap-2 sm:justify-end">
             <Button variant="outline" className="max-md:hidden" onClick={() => close(false)} disabled={createSale.isPending}>
@@ -537,7 +551,9 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
         title="Discard this sale?"
-        description={`The ${itemCount} item${itemCount === 1 ? '' : 's'} in the cart will be cleared. Nothing has been recorded yet.`}
+        description={unconfirmed
+          ? 'This sale may already be recorded. Check Orders before you enter it again.'
+          : `The ${itemCount} item${itemCount === 1 ? '' : 's'} in the cart will be cleared. Nothing has been recorded yet.`}
         confirmLabel="Discard sale"
         pendingLabel="Discarding…"
         destructive

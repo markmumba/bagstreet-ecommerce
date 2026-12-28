@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse, PaginatedResponse } from 'shared';
+import { checkConnection, isOffline, serverAnswered } from '@/lib/connection';
 
 /** What every failed request rejects with. */
 export interface ApiError {
@@ -22,6 +23,7 @@ let authToken: string | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
 let pageLoadRestore: Promise<string | null> | null = null;
 let authExpiredDispatched = false;
+let signOutInFlight: Promise<void> | null = null;
 
 // Not a credential: just remembers that this browser signed in, so a page load only asks for a
 // session when there may be one.
@@ -44,6 +46,31 @@ try {
   }
 } catch {
   // Storage blocked: nothing to migrate.
+}
+
+// Signed out without internet: the server still has to be told, or the session cookie keeps working.
+const SIGN_OUT_KEY = 'bagstreet_admin_sign_out';
+
+export function signOutLater() {
+  try {
+    localStorage.setItem(SIGN_OUT_KEY, '1');
+  } catch {
+    // Storage blocked: the session ends on its own after a week.
+  }
+}
+
+function owesSignOut(): boolean {
+  try {
+    return localStorage.getItem(SIGN_OUT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** No answer from the server, or none that says anything about the session. */
+export function isTemporary(error: unknown): boolean {
+  const status = (error as Partial<ApiError> | null)?.status ?? 0;
+  return status !== 401 && status !== 403;
 }
 
 export function hasSessionHint(): boolean {
@@ -98,15 +125,28 @@ class ApiClient {
   /**
    * The session for this page load: one refresh if this browser signed in before, shared by every
    * caller. Started as soon as this module loads, so the first API requests wait for it.
+   * Rejects when the server can't be reached; the next call tries again.
    */
   restoreSession(): Promise<string | null> {
-    pageLoadRestore ??= hasSessionHint() ? this.refreshSession() : Promise.resolve(null);
+    pageLoadRestore ??= (hasSessionHint() ? this.refreshSession() : Promise.resolve(null)).catch((error) => {
+      pageLoadRestore = null;
+      throw error;
+    });
     return pageLoadRestore;
+  }
+
+  /** Finishes a sign-out made without internet. A new sign-in waits for it, or it would end that one. */
+  finishSignOut(): Promise<void> {
+    signOutInFlight ??= (owesSignOut() ? this.client.post('/api/auth/logout') : Promise.resolve())
+      .then(() => localStorage.removeItem(SIGN_OUT_KEY))
+      .finally(() => { signOutInFlight = null; });
+    return signOutInFlight;
   }
 
   /**
    * Swaps the refresh cookie for a new access token. Concurrent callers share one request, because
-   * each refresh token works once. Resolves null when there is no session.
+   * each refresh token works once. Resolves null when there is no session, and rejects when the
+   * server can't be reached: that says nothing about the session, so nobody is signed out.
    */
   refreshSession(): Promise<string | null> {
     if (!refreshInFlight) {
@@ -117,7 +157,10 @@ class ApiClient {
           this.setAuthToken(token);
           return token;
         })
-        .catch(() => null)
+        .catch((error) => {
+          if (isTemporary(error)) throw error;
+          return null;
+        })
         .finally(() => {
           refreshInFlight = null;
         });
@@ -128,8 +171,17 @@ class ApiClient {
   private setupInterceptors() {
     this.client.interceptors.request.use(
       async (config) => {
+        const isRead = (config.method ?? 'get') === 'get';
+        // Saving fails at once instead of after a long wait, and can't go through later unseen.
+        if (!isRead && isOffline() && !config.url?.includes('/api/auth/')) {
+          return Promise.reject({ message: 'No connection, so nothing was saved. Try again when it’s back.', status: 0, code: 'OFFLINE' } satisfies ApiError);
+        }
         // While a page load is restoring the session, wait for it instead of failing with a 401.
-        if (refreshInFlight && !config.url?.includes('/api/auth/')) await refreshInFlight;
+        // Opened without internet, the session is restored by the first request that gets through.
+        if (!/\/api\/auth\/(login|register|refresh|logout)/.test(config.url ?? '')) {
+          if (refreshInFlight) await refreshInFlight;
+          else if (!authToken && hasSessionHint() && !(await this.refreshSession())) expireAuth();
+        }
         if (authToken) {
           config.headers.Authorization = `Bearer ${authToken}`;
         }
@@ -139,8 +191,14 @@ class ApiClient {
     );
 
     this.client.interceptors.response.use(
-      (response) => response,
-      async (error: AxiosError<ApiResponse>) => {
+      (response) => {
+        serverAnswered();
+        return response;
+      },
+      async (error: AxiosError<ApiResponse> | ApiError) => {
+        // Turned down before it was sent (above), or by the session refresh it was waiting for.
+        if (!axios.isAxiosError(error)) return Promise.reject(error);
+        if (error.response) serverAnswered();
         const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
         const requestUrl = originalRequest?.url ?? '';
         const isAuthRequest =
@@ -170,6 +228,10 @@ class ApiClient {
 
         // No response at all: the request timed out or the connection dropped (common on mobile data).
         if (!error.response) {
+          await checkConnection();
+          if (isOffline() && (originalRequest?.method === 'get' || requestUrl.includes('/api/auth/refresh'))) {
+            return Promise.reject({ message: 'No connection, and this isn’t saved on this device.', status: 0, code: 'NETWORK_ERROR' } satisfies ApiError);
+          }
           const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
           return Promise.reject({
             message: timedOut
@@ -248,4 +310,5 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient();
-apiClient.restoreSession();
+apiClient.finishSignOut().catch(() => {});
+apiClient.restoreSession().catch(() => {}); // Offline: AuthContext carries on with what is saved.

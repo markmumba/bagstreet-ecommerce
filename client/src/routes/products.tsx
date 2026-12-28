@@ -97,7 +97,7 @@ function ProductsPage() {
   const sort = asSort(list.params.sort);
   const categoryId = String(list.params.category ?? '') || undefined;
 
-  const { data: res, isLoading, error } = useProducts({
+  const { data: res, isLoading, isLoadingError, error: loadError } = useProducts({
     search: debouncedSearch || undefined,
     categoryId,
     view,
@@ -107,6 +107,8 @@ function ProductsPage() {
   });
   const { data: counts } = useProductViewCounts({ search: debouncedSearch || undefined, categoryId });
 
+  // Products already on screen stay there when refreshing them fails.
+  const error = isLoadingError ? loadError : null;
   const products: Product[] = res?.items ?? [];
   const total = res?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
@@ -313,12 +315,12 @@ function ProductsPage() {
       <PhoneHeader title={selecting ? `${selected.length} selected` : 'Products'}>
         {selecting ? <Button variant="ghost" onClick={stopSelecting}>Done</Button> : (
           <>
-            <PhoneHeaderButton label="New product" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+            <PhoneHeaderButton needsInternet label="New product" onClick={handleCreate}><Plus /></PhoneHeaderButton>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => setSelecting(true)}><CheckSquare />Select products</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload />Import CSV</DropdownMenuItem>
+                <DropdownMenuItem needsInternet onSelect={() => setImportOpen(true)}><Upload />Import CSV</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </>
@@ -326,11 +328,11 @@ function ProductsPage() {
       </PhoneHeader>
       {selecting && (
         <div role="region" aria-label="Bulk actions" className="phone-selection-bar md:hidden">
-          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleFeaturedSelected}>
+          <Button needsInternet variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleFeaturedSelected}>
             {allFeatured ? <StarOff /> : <Star />}{allFeatured ? 'Unfeature' : 'Feature'}
           </Button>
-          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={openBulkSale}><Tag />Put on sale</Button>
-          <Button variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleVisibleSelected}>
+          <Button needsInternet variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={openBulkSale}><Tag />Put on sale</Button>
+          <Button needsInternet variant="ghost" disabled={bulkBusy || selected.length === 0} onClick={toggleVisibleSelected}>
             {allHidden ? <Eye /> : <EyeOff />}{allHidden ? 'Show' : 'Hide'}
           </Button>
         </div>
@@ -344,11 +346,11 @@ function ProductsPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <Button needsInternet variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="h-4 w-4" />
               Import CSV
             </Button>
-            <Button onClick={handleCreate}>
+            <Button needsInternet onClick={handleCreate}>
               <Plus className="h-4 w-4" />
               New product
             </Button>
@@ -393,17 +395,17 @@ function ProductsPage() {
           {selected.length > 0 ? (
             <div role="region" aria-label="Bulk actions" className="flex h-9 items-center gap-1 no-scrollbar overflow-x-auto whitespace-nowrap rounded-full border border-primary/30 bg-primary/5 pl-4 pr-1">
               <span className="mr-auto pr-2 text-sm font-medium tabular-nums">{selected.length} selected</span>
-              <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
+              <Button needsInternet variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
                 onClick={toggleFeaturedSelected}>
                 {allFeatured ? <StarOff className="h-4 w-4" /> : <Star className="h-4 w-4" />}
                 {allFeatured ? 'Remove from featured' : 'Feature'}
               </Button>
-              <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
+              <Button needsInternet variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
                 onClick={openBulkSale}>
                 <Tag className="h-4 w-4" />
                 Put on sale
               </Button>
-              <Button variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
+              <Button needsInternet variant="ghost" size="sm" className="h-7 shrink-0 rounded-full" disabled={bulkBusy}
                 onClick={toggleVisibleSelected}>
                 {allHidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 {allHidden ? 'Show in shop' : 'Hide from shop'}

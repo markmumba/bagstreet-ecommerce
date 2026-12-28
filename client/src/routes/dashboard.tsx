@@ -607,11 +607,11 @@ function DashboardPage() {
           </Button>
         </div>
 
-        {dashboardQuery.isError || !overview ? (
+        {!overview ? (
           <Card>
             <CardContent>
               <ErrorNotice>
-                Dashboard data could not be loaded. Press Refresh to try again, or sign in again if it keeps failing.
+                {errorMessage(dashboardQuery.error, 'Dashboard data could not be loaded. Press Refresh to try again, or sign in again if it keeps failing.')}
               </ErrorNotice>
             </CardContent>
           </Card>

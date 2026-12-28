@@ -109,7 +109,7 @@ function PromotionsPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Promotions">
-        <PhoneHeaderButton label="New promo code" onClick={() => setPhoneForm('code')}><Plus /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="New promo code" onClick={() => setPhoneForm('code')}><Plus /></PhoneHeaderButton>
       </PhoneHeader>
       <div className="flex flex-col gap-6 p-4 sm:p-6">
         <button type="button" onClick={() => setPhoneForm('threshold')}

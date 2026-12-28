@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { ProductListSort, ProductResponse } from 'shared';
 import { ArrowDown, ArrowUp, Boxes, Copy, Eye, EyeOff, ImageIcon, Link2, MoreHorizontal, Package, Pencil, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
+import { useOffline } from '@/lib/connection';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -280,11 +282,15 @@ const PHOTO_SIZES = {
 
 function ProductPhoto({ product, size }: { product: Product; size: keyof typeof PHOTO_SIZES }) {
   const { px, className } = PHOTO_SIZES[size];
+  // Without a connection, photos never opened on this device can't load; tried again when it's back.
+  const [missing, setMissing] = useState<string>();
+  const offline = useOffline();
   return (
     <div className={cn('shrink-0 overflow-hidden bg-muted ring-1 ring-border', className)}>
-      {product.image_url ? (
+      {product.image_url && !(offline && missing === product.image_url) ? (
         <img
           src={product.image_url}
+          onError={() => setMissing(product.image_url ?? undefined)}
           alt=""
           width={px}
           height={px}
@@ -389,20 +395,20 @@ function RowMenu({ product, actions }: { product: Product; actions: ProductRowAc
 export function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
   return (
     <>
-      <DropdownMenuItem onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => actions.openStock(product)}><Boxes />Stock and sizes</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => actions.toggleFeatured(product)}>
+      <DropdownMenuItem needsInternet onSelect={() => actions.toggleFeatured(product)}>
         {product.is_featured ? <><StarOff />Remove from featured</> : <><Star />Feature on homepage</>}
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.toggleVisible(product)}>
+      <DropdownMenuItem needsInternet onSelect={() => actions.toggleVisible(product)}>
         {product.is_active ? <><EyeOff />Hide from shop</> : <><Eye />Show in shop</>}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => actions.copySku(product)}><Copy />Copy SKU</DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
+      <DropdownMenuItem needsInternet variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
     </>
   );
 }

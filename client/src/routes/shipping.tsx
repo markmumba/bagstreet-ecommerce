@@ -161,7 +161,7 @@ function ShippingPage() {
     return (
         <DashboardLayout>
             <PhoneHeader title="Shipping">
-                <PhoneHeaderButton label="Add location" onClick={startCreate}><Plus /></PhoneHeaderButton>
+                <PhoneHeaderButton needsInternet label="Add location" onClick={startCreate}><Plus /></PhoneHeaderButton>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
                     <DropdownMenuContent>

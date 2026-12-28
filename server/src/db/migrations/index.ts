@@ -23,6 +23,7 @@ import { userDeactivatedAtMigration } from './022_user_deactivated_at';
 import { shippingLocationPickupMigration } from './023_shipping_location_pickup';
 import { productImageColorMigration } from './024_product_image_color';
 import { pushSubscriptionsMigration } from './025_push_subscriptions';
+import { walkInSaleKeyMigration } from './026_walk_in_sale_key';
 import type { Migration } from './types';
 
 export const migrations: Migration[] = [
@@ -51,4 +52,5 @@ export const migrations: Migration[] = [
     shippingLocationPickupMigration,
     productImageColorMigration,
     pushSubscriptionsMigration,
+    walkInSaleKeyMigration,
 ];

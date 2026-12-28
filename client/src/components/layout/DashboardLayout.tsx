@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { ChevronDown, LogOut, Settings, ShoppingBag } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
+import { OfflineNotice } from './OfflineNotice';
 import { useNotificationStream } from '@/hooks/useNotifications';
 import { USER_ROLE } from 'shared';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -223,6 +224,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </div>
               </div>
             </div>
+            <OfflineNotice />
           </header>}
 
           {/* Page Content */}

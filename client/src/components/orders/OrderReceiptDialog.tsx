@@ -519,7 +519,8 @@ function ReceiptBody({ receipt }: { receipt: OrderReceiptResponse }) {
 }
 
 export function OrderReceiptDialog({ orderId, open, onOpenChange }: OrderReceiptDialogProps) {
-  const { data: receipt, isLoading, error } = useOrderReceipt(orderId ?? undefined, open);
+  const { data: receipt, isLoading, isLoadingError, error: loadError } = useOrderReceipt(orderId ?? undefined, open);
+  const error = isLoadingError ? loadError : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
