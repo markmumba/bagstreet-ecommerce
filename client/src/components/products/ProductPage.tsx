@@ -83,7 +83,7 @@ function Details({ product: listed, categoryName, actions, scrolled }: Omit<Prod
           <div className="grid grid-cols-[auto_1fr_auto] divide-x">
             <Fact label={onSale ? <>Was <s>{formatMoney(product.price)}</s></> : 'Price'}>{formatMoney(product.sale_price ?? product.price)}</Fact>
             <Fact label={note ? <span className={cn('font-medium', noteColor(note.tone))}>{note.text}</span> : 'In stock'}>{total}</Fact>
-            <Fact label="Options">{variants?.length ?? '–'}</Fact>
+            <Fact label={variants?.length === 1 ? 'Option' : 'Options'}>{variants?.length ?? '–'}</Fact>
           </div>
 
           <Description text={product.description} />
@@ -114,13 +114,13 @@ function Photos({ product }: { product: ProductResponse }) {
   return (
     <div className="product-page-photo">
       {photos.length === 0 && (
-        <div className="flex h-full items-center justify-center text-muted-foreground"><ImageIcon className="size-8" strokeWidth={1.4} aria-hidden="true" /></div>
+        <div className="flex h-full items-center justify-center bg-muted text-muted-foreground"><ImageIcon className="size-8" strokeWidth={1.4} aria-hidden="true" /></div>
       )}
       <div className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
         onScroll={(e) => setShown(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {photos.map((photo, index) => (
           <img key={photo.id} src={photo.url} alt={`Photo ${index + 1} of ${photos.length}`} loading={index === 0 ? 'eager' : 'lazy'}
-            className={cn('h-full w-full shrink-0 snap-center object-cover', !product.is_active && 'opacity-60 grayscale')} />
+            className={cn('h-full w-full shrink-0 snap-center bg-muted object-cover', !product.is_active && 'opacity-60 grayscale')} />
         ))}
       </div>
       {photos.length > 1 && (

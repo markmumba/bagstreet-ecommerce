@@ -1,6 +1,6 @@
 /**
  * The admin's one way of showing money and dates: Kenyan formatting, Nairobi time.
- * Money: "KES 8,900.00" everywhere; `whole` drops the cents for headline figures.
+ * Money: "KES 8,900", with cents only when there are some; `whole` always drops them.
  */
 const TIME_ZONE = 'Africa/Nairobi';
 
@@ -21,9 +21,10 @@ const isoDay = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-dig
 
 const toDate = (value: string | number | Date) => (value instanceof Date ? value : new Date(value));
 
-/** "KES 8,900.00", or "KES 8,900" with `whole`. */
+/** "KES 8,900" or "KES 8,900.50"; `whole` rounds to the shilling. */
 export function formatMoney(amount: number, options: { whole?: boolean } = {}): string {
-  return (options.whole ? wholeMoney : money).format(amount);
+  const hasCents = Math.round(amount * 100) % 100 !== 0;
+  return (options.whole || !hasCents ? wholeMoney : money).format(amount);
 }
 
 /** "13K", for chart axes. */

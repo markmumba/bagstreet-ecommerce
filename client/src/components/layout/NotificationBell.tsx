@@ -4,22 +4,22 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUnreadCount } from '@/hooks/useNotifications';
-import { useIsPushOn } from '@/hooks/usePush';
+import { useIsPushOn, usePushKey } from '@/hooks/usePush';
 import { NotificationList } from '@/components/notifications/NotificationList';
 import { PushControl } from '@/components/notifications/PushControl';
 
 /** On phones: the alerts, with the switch for this phone on top only while it still needs turning on. */
 function PhoneNotifications({ onOpenPage }: { onOpenPage: () => void }) {
     const { data: pushOn } = useIsPushOn();
-    // Decided once per visit, so the switch doesn't jump away when it is flipped.
-    const [wasOn, setWasOn] = useState<boolean | null>(null);
-    if (wasOn === null && pushOn !== undefined) setWasOn(pushOn);
+    const { data: pushKey } = usePushKey();
+    // On top while it is off. Decided on opening, so nothing moves when it is flipped or answers late.
+    const [onTop] = useState(pushOn === false && Boolean(pushKey));
 
     return (
         <>
-            {wasOn === false && <div className="-mx-4 -mt-4 border-b border-border px-4 py-4 empty:hidden"><PushControl /></div>}
+            {onTop && <div className="-mx-4 -mt-4 border-b border-border px-4 py-4 empty:hidden"><PushControl /></div>}
             <div className="-mx-4 -mt-4 flex-1"><NotificationList onOpenPage={onOpenPage} /></div>
-            {wasOn && <div className="-mx-4 border-t border-border px-4 py-4 empty:hidden"><PushControl /></div>}
+            {!onTop && <div className="-mx-4 border-t border-border px-4 py-4 empty:hidden"><PushControl /></div>}
         </>
     );
 }
@@ -31,6 +31,9 @@ export function NotificationBell() {
     const isMobile = useIsMobile();
 
     const { data: unreadCount = 0 } = useUnreadCount();
+    // Asked before the page opens, which needs both answers to lay itself out.
+    useIsPushOn();
+    usePushKey();
     // The list loads the first time the panel opens.
     const [hasOpened, setHasOpened] = useState(false);
     if (open && !hasOpened) setHasOpened(true);

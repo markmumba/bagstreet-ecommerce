@@ -156,12 +156,13 @@ export function PhoneRowMeta({ children, className }: { children: ReactNode; cla
 }
 
 /** Placeholder rows while a list loads. */
-export function PhoneListLoading({ rows = 7 }: { rows?: number }) {
+/** `photos` when the rows that follow have them. */
+export function PhoneListLoading({ rows = 7, photos = false }: { rows?: number; photos?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="phone-list md:hidden">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-24 items-center gap-3.5 px-4">
-          <div className="skeleton size-16 rounded-xl" />
+        <div key={i} className={cn('flex items-center gap-3.5 px-4', photos ? 'h-24' : 'h-[76px]')}>
+          {photos && <div className="skeleton size-16 rounded-xl" />}
           <div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/3" /></div>
         </div>
       ))}

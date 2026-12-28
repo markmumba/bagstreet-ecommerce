@@ -23,7 +23,7 @@ export function LaunchMetricsCard({ metrics }: { metrics: LaunchMetrics }) {
       share: pay.rate ?? 0,
       mark: pay.target,
       target: `Goal: ${percent(pay.target)} or more`,
-      detail: pay.rate == null ? 'No online orders in the last 30 days.' : `${formatNumber(pay.paid)} of ${plural(pay.placed, 'order')}, last ${pay.window_days} days`,
+      detail: `${formatNumber(pay.paid)} of ${plural(pay.placed, 'order')}, last ${pay.window_days} days`,
     },
     {
       label: 'Checkouts that became orders',
@@ -32,7 +32,7 @@ export function LaunchMetricsCard({ metrics }: { metrics: LaunchMetrics }) {
       share: checkout.rate ?? 0,
       mark: checkout.target,
       target: `Goal: ${percent(checkout.target)} or more`,
-      detail: checkout.rate == null ? 'No bags saved at checkout in the last 7 days.' : `${plural(checkout.placed, 'order')} from ${plural(checkout.started, 'bag')} saved at checkout, last ${checkout.window_days} days`,
+      detail: `${plural(checkout.placed, 'order')} from ${plural(checkout.started, 'bag')} saved at checkout, last ${checkout.window_days} days`,
     },
     {
       label: 'From payment to out for delivery',
@@ -42,30 +42,36 @@ export function LaunchMetricsCard({ metrics }: { metrics: LaunchMetrics }) {
       share: (dispatch.median ?? 0) / (dispatch.target * 2),
       mark: 0.5,
       target: `Goal: ${dispatch.target} min or less`,
-      detail: dispatch.median == null
-        ? 'Press “Out for delivery” on an order when the rider leaves.'
-        : `Typical time over ${plural(dispatch.dispatched, 'order')}, last ${dispatch.window_days} days`,
+      // Once there are paid orders, a missing time means nobody pressed the button.
+      hint: pay.paid > 0 ? 'Press “Out for delivery” on an order when the rider leaves.' : undefined,
+      detail: `Typical time over ${plural(dispatch.dispatched, 'order')}, last ${dispatch.window_days} days`,
     },
   ];
   return (
     <ReportSection title="Goals" detail="For the shop’s first 90 days.">
       <ul className="grid gap-6 md:grid-cols-3 md:gap-8">
         {goals.map((goal) => {
+          if (!goal.value) {
+            return (
+              <li key={goal.label}>
+                <p className="flex items-baseline justify-between gap-3 text-[14px]">{goal.label}<span className="shrink-0 text-sm text-muted-foreground">No data yet</span></p>
+                {goal.hint && <p className="mt-0.5 text-sm text-muted-foreground">{goal.hint}</p>}
+              </li>
+            );
+          }
           const Icon = goal.met ? CheckCircle2 : CircleAlert;
           return (
             <li key={goal.label}>
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[14px]">{goal.label}</p>
-                <p className="shrink-0 text-xl font-semibold tabular-nums">{goal.value ?? <span className="text-sm font-normal text-muted-foreground">No data yet</span>}</p>
+                <p className="shrink-0 text-xl font-semibold tabular-nums">{goal.value}</p>
               </div>
               <div className="my-2.5"><Bar share={goal.share} target={goal.mark} /></div>
               <p className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">{goal.target}</span>
-                {goal.value && (
-                  <span className={cn('flex shrink-0 items-center gap-1 font-medium', goal.met ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
-                    <Icon className="size-4" aria-hidden="true" />{goal.met ? 'Reached' : 'Not yet'}
-                  </span>
-                )}
+                <span className={cn('flex shrink-0 items-center gap-1 font-medium', goal.met ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
+                  <Icon className="size-4" aria-hidden="true" />{goal.met ? 'Reached' : 'Not yet'}
+                </span>
               </p>
               <p className="mt-0.5 text-sm text-muted-foreground">{goal.detail}</p>
             </li>
@@ -93,8 +99,8 @@ export function RecommendationsCard() {
     const clicks = row?.clicks ?? 0;
     return { rail, shown, clicks, rate: shown > 0 ? clicks / shown : 0 };
   });
-  const hasData = rails.some((r) => r.shown > 0 || r.clicks > 0);
-  const best = Math.max(...rails.map((r) => r.rate));
+  const seen = rails.filter((r) => r.shown > 0);
+  const unseen = rails.filter((r) => r.shown === 0).map((r) => RAIL_LABELS[r.rail]);
 
   return (
     <ReportSection title="Suggested products" detail={`How often customers tap them when shown, last ${stats.data?.days ?? 30} days.`}>
@@ -102,21 +108,24 @@ export function RecommendationsCard() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : stats.error && !stats.data ? (
         <ErrorNotice>{errorMessage(stats.error, 'Suggestion counts could not be loaded. Check your connection, then try again.')}</ErrorNotice>
-      ) : !hasData ? (
+      ) : seen.length === 0 ? (
         <p className="text-sm text-muted-foreground">No data yet. Counting starts when customers see suggestions in the shop.</p>
       ) : (
+        <>
         <ul className="grid gap-5 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-4">
-          {rails.map((r) => (
+          {seen.map((r) => (
             <li key={r.rail}>
               <p className="mb-1.5 flex justify-between gap-3 text-[14px]">
                 <span>{RAIL_LABELS[r.rail]}</span>
-                <span className="font-medium tabular-nums">{r.shown > 0 ? `${(Math.round(r.rate * 1000) / 10).toLocaleString('en-KE')}%` : '—'}</span>
+                <span className="font-medium tabular-nums">{(Math.round(r.rate * 1000) / 10).toLocaleString('en-KE')}%</span>
               </p>
-              <Bar share={best > 0 ? r.rate / best : 0} />
+              <Bar share={r.rate} />
               <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">{formatNumber(r.shown)} shown, {formatNumber(r.clicks)} tapped</p>
             </li>
           ))}
         </ul>
+        {unseen.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Not shown to anyone yet: {unseen.join(', ')}</p>}
+        </>
       )}
     </ReportSection>
   );
@@ -145,7 +154,7 @@ export function ProductPhoto({ url }: { url?: string }) {
 export function TopProductsCard({ products }: { products: DashboardTopProduct[] }) {
   const most = Math.max(...products.map((product) => product.units_sold));
   return (
-    <ReportSection title="Top sellers" detail="By items sold, last 30 days.">
+    <ReportSection title="Top sellers" detail={products.length > 0 ? 'By items sold, last 30 days.' : undefined}>
       {products.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing sold in the last 30 days.</p>
       ) : (

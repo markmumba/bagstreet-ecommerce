@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/lib/query-client";
 import { AuthProvider } from "@/context/AuthContext";
 import { closeOverlays } from "@/lib/overlay-history";
-import { phonePageTransition } from "@/lib/phone-motion";
+import { pageScroll, phonePageTransition } from "@/lib/phone-motion";
 import { onNotificationTap } from "@/lib/push";
 import { keepUpToDate } from "@/lib/app-updates";
 import { openSavedData } from "@/lib/saved-data";
@@ -17,7 +17,7 @@ const queryClient = createQueryClient();
 import { routeTree } from "./routeTree.gen";
 
 // Create a new router instance
-const router = createRouter({ routeTree, defaultViewTransition: phonePageTransition });
+const router = createRouter({ routeTree, defaultViewTransition: phonePageTransition, ...pageScroll });
 
 onNotificationTap(async (link) => {
 	if (await closeOverlays()) router.history.push(link);

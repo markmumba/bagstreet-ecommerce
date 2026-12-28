@@ -565,7 +565,7 @@
   }
 
   /* A product's page: the photo stays put while the details slide up over it. */
-  .product-page { --page-x: 0rem; gap: 0; }
+  .product-page { --page-x: 0rem; gap: 0; overscroll-behavior-y: none; }
   .product-page > * { flex-shrink: 0; }
   .product-page > .phone-page-back { display: flex; margin-bottom: 0; padding-inline: 0.75rem; }
   .product-page > .phone-page-back > button {
@@ -590,7 +590,7 @@
     transition: opacity var(--motion-menu) ease-out;
   }
   .product-page-fade[data-on]::before { opacity: 1; }
-  .product-page > .product-page-photo { position: sticky; top: 0; height: min(100vw, 48dvh); background: var(--muted); }
+  .product-page > .product-page-photo { position: sticky; top: 0; height: min(100vw, 48dvh); /* iPhones colour the strip behind the clock to match. */ background: var(--background); }
   .product-page-details { position: relative; z-index: 10; flex: 1 0 auto; margin-top: -28px; border-radius: 28px 28px 0 0; background: var(--background); }
   .product-page > .phone-footer { border: 0; background: linear-gradient(transparent, var(--background) 1.5rem); padding-top: 1.5rem; }
 
@@ -677,7 +677,7 @@
 
 /*
  * Phone motion. Pages come in from the right, sheets and menus from the bottom, all at one speed,
- * and what is underneath dims in step. Tabs fade. Which one a page change gets: lib/phone-motion.ts.
+ * and what is underneath dims in step. Tabs change at once. Which one a page change gets: lib/phone-motion.ts.
  */
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .phone-page { --motion-sheet-x: 100%; --motion-sheet-y: 0%; }
@@ -706,7 +706,7 @@
 
   /* The bottom bar stays where it is while the screen above it changes. */
   .phone-tabs { view-transition-name: phone-tabs; }
-  ::view-transition { background: black; pointer-events: none; }
+  ::view-transition { background: var(--background); pointer-events: none; }
   ::view-transition-group(*) { animation: none; }
   ::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
   ::view-transition-old(phone-tabs) { display: none; }
@@ -727,4 +727,4 @@
   }
 }
 
-@keyframes phone-dim { to { opacity: 0.8; } }
+@keyframes phone-dim { to { filter: brightness(0.8); } }
