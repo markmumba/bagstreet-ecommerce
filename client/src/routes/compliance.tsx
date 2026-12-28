@@ -36,12 +36,12 @@ function CompliancePage() {
   const setTab = (next: string) => list.update({ tab: next });
   return <DashboardLayout><PhoneHeader title="Compliance" />{user?.role === USER_ROLE.ADMIN && <div className="space-y-6 p-4 max-md:space-y-4 sm:p-6">
     <header className="max-md:hidden"><h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck className="h-6 w-6" />Compliance</h1></header>
-    <div role="tablist" aria-label="Compliance records" className="flex gap-1 overflow-x-auto border-b border-border max-md:grid max-md:grid-cols-2 max-md:rounded-xl max-md:border-0 max-md:bg-muted max-md:p-1">
+    <div role="tablist" aria-label="Compliance records" className="flex gap-1 overflow-x-auto border-b border-border max-md:grid max-md:grid-cols-2 max-md:rounded-3xl max-md:border-0 max-md:bg-muted max-md:p-1">
       {tabs.map((name, index) => <button key={name} id={`compliance-tab-${index}`} type="button" role="tab" aria-controls="compliance-panel" tabIndex={tab === name ? 0 : -1} aria-selected={tab === name} onClick={() => setTab(name)} onKeyDown={event => {
         const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
         if (next == null) return;
         event.preventDefault(); setTab(tabs[next]); document.getElementById(`compliance-tab-${next}`)?.focus();
-      }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm max-md:rounded-lg max-md:border-0 ${tab === name ? 'max-md:bg-background max-md:shadow-sm' : ''} ${tab === name ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>{name}</button>)}
+      }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm max-md:rounded-full max-md:border-0 ${tab === name ? 'max-md:bg-background max-md:shadow-sm' : ''} ${tab === name ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>{name}</button>)}
     </div>
     <div id="compliance-panel" role="tabpanel" aria-labelledby={`compliance-tab-${tabs.indexOf(tab)}`}>{tab === 'Requests' ? <PrivacyRequests /> : tab === 'Incidents' ? <Incidents /> : tab === 'Supplier evidence' ? <Evidence /> : <MonthlyRecords />}</div>
   </div>}</DashboardLayout>;

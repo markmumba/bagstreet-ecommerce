@@ -355,6 +355,8 @@
 @media (max-width: 767px) {
   /* A fingertip needs 44px. */
   [data-slot="button"] { min-height: 44px; min-width: 44px; }
+  /* Pills, so a button never looks like a text field. Fields and panels keep their corners. */
+  [data-slot="button"], .phone-pill { border-radius: 9999px; }
   [data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"] { font-size: 16px; }
   [data-slot="input"], [data-slot="select-trigger"], select { min-height: 44px; }
   [data-slot="select-trigger"] > [data-slot="select-value"] { margin-right: auto; text-align: left; }

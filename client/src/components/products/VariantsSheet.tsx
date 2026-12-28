@@ -215,11 +215,11 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
   const adjustFields = (
     <form onSubmit={handleAdjustSubmit} className="space-y-3">
       {isMobile && (
-        <div role="group" aria-label="Add or take away" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <div role="group" aria-label="Add or take away" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
           {[false, true].map((takeAway) => (
             <button key={String(takeAway)} type="button" aria-pressed={removing === takeAway}
               onClick={() => setAdjustForm(f => ({ ...f, delta: `${takeAway ? '-' : ''}${f.delta.replace('-', '')}` }))}
-              className={cn('min-h-11 rounded-lg text-sm font-medium', removing === takeAway ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
+              className={cn('min-h-11 rounded-full text-sm font-medium', removing === takeAway ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
               {takeAway ? 'Take away' : 'Add stock'}
             </button>
           ))}
