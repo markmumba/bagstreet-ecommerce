@@ -49,6 +49,6 @@ export function onBackOnline(callback: () => void) {
 if (typeof window !== 'undefined') {
   window.addEventListener('offline', () => set(true));
   window.addEventListener('online', () => void checkConnection());
+  document.addEventListener('visibilitychange', () => { if (offline && document.visibilityState === 'visible') void checkConnection(); });
 }
-document.addEventListener('visibilitychange', () => { if (offline && document.visibilityState === 'visible') void checkConnection(); });
 if (offline) set(true);
