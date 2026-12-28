@@ -91,7 +91,7 @@ export function ProductsDataTable({
   return (
     <>
       {/* Phone */}
-      {isLoading ? <PhoneListLoading /> : products.length === 0 ? <div className="md:hidden">{empty}</div> : (
+      {isLoading ? <PhoneListLoading photos /> : products.length === 0 ? <div className="md:hidden">{empty}</div> : (
         <PhoneList label="Products">
           {products.map((product) => (
             <PhoneRow

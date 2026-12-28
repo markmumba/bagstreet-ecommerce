@@ -57,11 +57,11 @@ function GiftVouchersPage() {
         </div>
 
         {isAdmin && summary && (
-          <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Owed to holders" value={kes(summary.liability)} hint="Unspent on live vouchers: taken, not yet earned" />
+          <div className="grid gap-3 max-md:order-last max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Still to be spent" value={kes(summary.liability)} hint="Paid for, but not used yet" />
             <Stat label="Sold" value={kes(summary.sold)} hint={`${summary.counts.active} active · ${summary.counts.used} used up`} />
-            <Stat label="Spent on orders" value={kes(summary.redeemed)} hint="Counts as revenue when spent" />
-            <Stat label="Expired unspent (breakage)" value={kes(summary.expired_unspent)} hint={`${summary.counts.expired} expired · ${summary.counts.voided} cancelled · income once expired`} />
+            <Stat label="Spent on orders" value={kes(summary.redeemed)} hint="Counted as sales" />
+            <Stat label="Expired before use" value={kes(summary.expired_unspent)} hint={`${summary.counts.expired} expired, yours to keep · ${summary.counts.voided} cancelled`} />
           </div>
         )}
 

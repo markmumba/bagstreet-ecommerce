@@ -53,7 +53,7 @@ export function PhoneHome() {
         ) : isLoading ? (
           <div role="status" aria-label="Loading" className="flex flex-col gap-3">
             <div className="skeleton h-56 rounded-3xl!" />
-            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton h-20 rounded-2xl!" />)}</div>
+            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 2 }, (_, i) => <div key={i} className="skeleton h-20 rounded-2xl!" />)}</div>
           </div>
         ) : (
           <ErrorNotice>{errorMessage(error, 'Your sales couldn’t be loaded. Check your connection, then tap Refresh.')}</ErrorNotice>
@@ -104,21 +104,22 @@ function SalesCard({ overview: { summary, revenue_trend }, onSale }: { overview:
 
 const tile = 'nav-link rounded-2xl border px-4 py-3 active:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
 
-/** Each number opens the list it counts. */
+/** Only what needs doing. Each number opens the list it counts. */
 function WaitingTiles({ overview: { summary, status_counts } }: { overview: DashboardOverview }) {
   const pending = status_counts.find((row) => row.status === ORDER_STATUS.PENDING)?.count ?? 0;
+  if (summary.orders_to_send + pending + summary.out_of_stock_products + summary.low_stock_products === 0) return null;
   const body = (value: number, label: string, tone: string) => (
     <>
-      <span className={cn('block text-2xl font-semibold tabular-nums', value > 0 ? tone : 'text-muted-foreground')}>{formatNumber(value)}</span>
+      <span className={cn('block text-2xl font-semibold tabular-nums', tone)}>{formatNumber(value)}</span>
       <span className="block text-sm text-muted-foreground">{label}</span>
     </>
   );
   return (
-    <nav aria-label="Waiting for you" className="grid grid-cols-2 gap-3">
-      <Link to="/orders" search={{ status: ORDERS_TO_SEND, dir: 'asc' }} className={tile}>{body(summary.orders_to_send, 'To send', 'text-primary')}</Link>
-      <Link to="/orders" search={{ status: ORDER_STATUS.PENDING }} className={tile}>{body(pending, 'Awaiting payment', 'text-foreground')}</Link>
-      <Link to="/products" search={{ view: 'out' } as never} className={tile}>{body(summary.out_of_stock_products, 'Out of stock', 'text-[var(--color-danger-text)]')}</Link>
-      <Link to="/products" search={{ view: 'low' } as never} className={tile}>{body(summary.low_stock_products, 'Running low', 'text-[var(--color-warning-text)]')}</Link>
+    <nav aria-label="Waiting for you" className="grid grid-cols-2 gap-3 [&>:last-child:nth-child(odd)]:col-span-2">
+      {summary.orders_to_send > 0 && <Link to="/orders" search={{ status: ORDERS_TO_SEND, dir: 'asc' }} className={tile}>{body(summary.orders_to_send, 'To send', 'text-primary')}</Link>}
+      {pending > 0 && <Link to="/orders" search={{ status: ORDER_STATUS.PENDING }} className={tile}>{body(pending, 'Awaiting payment', 'text-foreground')}</Link>}
+      {summary.out_of_stock_products > 0 && <Link to="/products" search={{ view: 'out' } as never} className={tile}>{body(summary.out_of_stock_products, 'Out of stock', 'text-[var(--color-danger-text)]')}</Link>}
+      {summary.low_stock_products > 0 && <Link to="/products" search={{ view: 'low' } as never} className={tile}>{body(summary.low_stock_products, 'Running low', 'text-[var(--color-warning-text)]')}</Link>}
     </nav>
   );
 }

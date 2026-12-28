@@ -4,9 +4,10 @@ import { formatDate, formatMoney, nairobiDay } from './format';
 const plain = (s: string) => s.replace(/\s/g, ' ');
 
 describe('admin formatting', () => {
-  test('money is always KES with thousands separators', () => {
-    expect(plain(formatMoney(8900))).toBe('KES 8,900.00');
-    expect(plain(formatMoney(8900, { whole: true }))).toBe('KES 8,900');
+  test('money is always KES with thousands separators, and cents only when there are some', () => {
+    expect(plain(formatMoney(8900))).toBe('KES 8,900');
+    expect(plain(formatMoney(8900.5))).toBe('KES 8,900.50');
+    expect(plain(formatMoney(8900.5, { whole: true }))).toBe('KES 8,901');
   });
   test('dates are Kenyan style', () => {
     expect(formatDate('2026-10-17T09:00:00Z')).toBe('17 Oct 2026');
