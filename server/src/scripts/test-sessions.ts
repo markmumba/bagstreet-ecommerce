@@ -85,6 +85,34 @@ try {
     const again = refreshCookieOf(await app.request('/api/auth/login', { method: 'POST', headers, body: JSON.stringify({ email, password }) }));
     await app.request('/api/auth/logout', { method: 'POST', headers: { ...headers, Cookie: `${COOKIE}=${again}` } });
     check('logout ends the session', (await refresh(again!)).status === 401);
+    // The reply with the next token gets lost, and the browser comes back later with the old one.
+    const signIn = async () => refreshCookieOf(await app.request('/api/auth/login', { method: 'POST', headers, body: JSON.stringify({ email, password }) }))!;
+    const later = () => sql`UPDATE refresh_tokens SET used_at = used_at - interval '10 minutes' WHERE user_id = ${userId} AND used_at IS NOT NULL`;
+    const phone = await signIn();
+    const otherDevice = await signIn();
+    const lost = refreshCookieOf(await refresh(phone))!;
+    await later();
+    const retried = await refresh(phone);
+    const replacement = refreshCookieOf(retried);
+    check('a lost reply does not sign anyone out', retried.status === 200 && Boolean(replacement));
+    const otherTab = await refresh(phone);
+    check('nor does another tab retrying at the same time', otherTab.status === 200);
+    const lostAgain = refreshCookieOf(await refresh(replacement!));
+    check('the replacement works', Boolean(lostAgain));
+    await later();
+    const twice = await refresh(replacement!);
+    check('losing the next reply too is fine', twice.status === 200);
+    const other = refreshCookieOf(await refresh(otherDevice));
+    check('other devices stay signed in', Boolean(other));
+
+    check('the lost token turning up means a stolen copy', (await refresh(lost)).status === 401 && await liveTokens(userId) === 0);
+    check('and signs out the thief and other devices', (await refresh(refreshCookieOf(twice)!)).status === 401 && (await refresh(other!)).status === 401);
+
+    const old = await signIn();
+    const current = refreshCookieOf(await refresh(old))!;
+    await later();
+    await app.request('/api/auth/logout', { method: 'POST', headers: { ...headers, Cookie: `${COOKIE}=${current}` } });
+    check('after logout an old token does not count as a lost reply', (await refresh(old)).status === 401);
 } finally {
     if (userId) {
         await sql`DELETE FROM audit_logs WHERE entity_type = 'user' AND entity_id = ${String(userId)}`;
