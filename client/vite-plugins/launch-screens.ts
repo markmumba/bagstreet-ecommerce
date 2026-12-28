@@ -37,7 +37,7 @@ export function launchScreens(): Plugin {
         tag: 'link',
         attrs: {
           rel: 'apple-touch-startup-image',
-          media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
+          media: `screen and (device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
           href: `/${splashFile(width, height, scale)}`,
         },
       })),

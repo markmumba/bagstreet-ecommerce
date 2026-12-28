@@ -9,7 +9,9 @@ for (const [width, height, scale] of SCREENS) {
   const icon = await sharp('public/icon-512.png').resize(size, size).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
   await sharp({ create: { width: width * scale, height: height * scale, channels: 3, background: '#ffffff' } })
     .composite([{ input: icon }])
-    .png({ palette: true, compressionLevel: 9 })
+    // Full colour, no transparency: the plainest kind of PNG, as iPhones are picky about these.
+    .removeAlpha()
+    .png({ compressionLevel: 9 })
     .toFile(`public/${splashFile(width, height, scale)}`);
 }
 console.log(`${SCREENS.length} splash pictures drawn`);
