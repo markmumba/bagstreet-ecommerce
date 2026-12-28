@@ -8,7 +8,10 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
+/** For one-off checks; components that change with the width use the hook below. */
+export const isPhone = () => window.matchMedia(PHONE).matches;
+
 /** True below 768px, where the admin uses its phone layout. Correct on the first render. */
 export function useIsMobile() {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches);
+  return useSyncExternalStore(subscribe, isPhone);
 }
