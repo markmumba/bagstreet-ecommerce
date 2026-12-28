@@ -3,12 +3,18 @@ import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { isPhone } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 
 /** Pages before signing in: a screen of their own on phones, a card in the middle on computers. */
 export function AuthPage({ title, detail, back = false, children }: { title: string; detail: string; back?: boolean; children: ReactNode }) {
   return (
-    <main className="auth-page flex min-h-dvh flex-col bg-background md:items-center md:justify-center md:bg-muted/40 md:px-4">
-      <div className="flex h-14 shrink-0 items-center px-2 md:hidden">
+    <main
+      className="auth-page flex min-h-dvh flex-col bg-background md:items-center md:justify-center md:bg-muted/40 md:px-4"
+      // On phones, sending the form puts the keyboard away: it hides the button and any error.
+      onSubmit={() => { if (isPhone() && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}
+    >
+      <div className={cn('flex shrink-0 items-center px-2 md:hidden', back ? 'h-14' : 'h-2')}>
         {back && (
           <Link to="/login" aria-label="Back to sign in" className="flex size-11 items-center justify-center rounded-full active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <ArrowLeft className="size-5" />
@@ -16,7 +22,7 @@ export function AuthPage({ title, detail, back = false, children }: { title: str
         )}
       </div>
       <div className="w-full px-6 pb-8 max-md:mx-auto max-md:max-w-md md:max-w-sm md:px-0">
-        <div className="mb-7 flex items-center gap-3 md:mb-8 md:flex-col md:gap-2">
+        <div className="mb-5 flex items-center gap-3 md:mb-8 md:flex-col md:gap-2">
           <img src="/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl" />
           <div className="md:text-center">
             <p className="text-lg font-semibold leading-tight md:text-2xl md:font-bold md:tracking-tight">Bagstreet</p>
@@ -25,7 +31,7 @@ export function AuthPage({ title, detail, back = false, children }: { title: str
         </div>
         <div className="md:rounded-xl md:border md:bg-card md:p-6 md:shadow-sm">
           <h1 className="auth-title font-semibold tracking-tight">{title}</h1>
-          <p className="mb-6 mt-1 text-sm text-muted-foreground">{detail}</p>
+          <p className="mb-5 mt-1 text-sm md:mb-6 text-muted-foreground">{detail}</p>
           {children}
           {back && <Link to="/login" className="mt-4 block text-center text-sm text-muted-foreground hover:text-foreground max-md:hidden">Back to sign in</Link>}
         </div>

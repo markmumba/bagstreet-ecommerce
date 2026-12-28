@@ -404,6 +404,14 @@
   .auth-page { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   .auth-page :is([data-slot="input"], [data-slot="button"]) { height: 52px; border-radius: 0.875rem; }
   .auth-page [data-slot="button"] { border-radius: 9999px; font-size: 1rem; }
+  /* A saved password turns the fields bright yellow, and only a shadow can cover that. */
+  .auth-page [data-slot="input"]:autofill {
+    -webkit-text-fill-color: var(--foreground);
+    box-shadow: inset 0 0 0 100px var(--background);
+  }
+  .auth-page [data-slot="input"]:autofill:focus-visible {
+    box-shadow: inset 0 0 0 100px var(--background), 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+  }
   .auth-title { font-size: 1.75rem; line-height: 1.2; }
 
   /* The screen itself: a header per page, and the bottom bar. */
