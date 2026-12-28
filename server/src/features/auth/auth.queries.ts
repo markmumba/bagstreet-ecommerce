@@ -16,6 +16,8 @@ interface RefreshTokenRow {
     expired: boolean;
     used: boolean;
     recently_used: boolean | null;
+    superseded: boolean;
+    replacement_unused: boolean | null;
 }
 
 export const authQueries = {
@@ -48,15 +50,20 @@ export const authQueries = {
             SELECT id, user_id,
                    expires_at <= CURRENT_TIMESTAMP AS expired,
                    used_at IS NOT NULL AS used,
-                   used_at > CURRENT_TIMESTAMP - make_interval(secs => ${REFRESH_REUSE_GRACE_SECONDS}) AS recently_used
-            FROM refresh_tokens
+                   used_at > CURRENT_TIMESTAMP - make_interval(secs => ${REFRESH_REUSE_GRACE_SECONDS}) AS recently_used,
+                   superseded_at IS NOT NULL AS superseded,
+                   (SELECT bool_and(next.used_at IS NULL) FROM refresh_tokens next WHERE next.parent_id = token.id) AS replacement_unused
+            FROM refresh_tokens token
             WHERE token_hash = ${tokenHash}
-            FOR UPDATE
+            FOR UPDATE OF token
         `;
         const verdict = judgeRefreshToken(row && {
             expired: row.expired,
             used: row.used,
             recentlyUsed: row.recently_used === true,
+            superseded: row.superseded,
+            // None left (signed out): not a lost reply.
+            replacementUnused: row.replacement_unused === true,
         });
         if (!row || verdict === 'invalid') return { verdict };
 
@@ -68,15 +75,25 @@ export const authQueries = {
         if (verdict === 'rotate') {
             await tx`UPDATE refresh_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ${row.id}`;
         }
+        if (verdict === 'lost_reply') {
+            await tx`UPDATE refresh_tokens SET superseded_at = CURRENT_TIMESTAMP WHERE parent_id = ${row.id} AND used_at IS NULL`;
+            // Another tab may be sending this one too: the grace period starts again.
+            await tx`UPDATE refresh_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ${row.id}`;
+        }
         await tx`
-            INSERT INTO refresh_tokens(user_id, token_hash, expires_at)
-            VALUES (${row.user_id}, ${next.tokenHash}, ${next.expiresAt})
+            INSERT INTO refresh_tokens(user_id, token_hash, expires_at, parent_id)
+            VALUES (${row.user_id}, ${next.tokenHash}, ${next.expiresAt}, ${row.id})
         `;
         return { verdict, userId: row.user_id };
     }),
 
+    /** Signs a browser out: its token, and any other issued for the same swap or in its place. */
     deleteRefreshToken: async (tokenHash: string): Promise<void> => {
-        await sql`DELETE FROM refresh_tokens WHERE token_hash = ${tokenHash}`;
+        await sql`
+            DELETE FROM refresh_tokens other USING refresh_tokens token
+            WHERE token.token_hash = ${tokenHash}
+              AND (other.id = token.id OR other.parent_id = token.parent_id OR other.parent_id = token.id)
+        `;
     },
 
     deleteAllUserRefreshTokens: async (userId: number): Promise<void> => {

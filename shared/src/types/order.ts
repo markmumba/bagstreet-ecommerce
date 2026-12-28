@@ -129,6 +129,8 @@ export interface OrderCreateRequest {
 }
 
 export interface WalkInSaleRequest {
+    /** Made up by the admin for each sale: sending the same sale again returns the order already recorded. */
+    idempotency_key?: string;
     items: { variant_id: number; quantity: number }[];
     payment_method: WalkInPaymentMethod;
     customer_name?: string;

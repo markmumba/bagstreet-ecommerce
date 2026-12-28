@@ -15,9 +15,20 @@
     <meta name="apple-mobile-web-app-title" content="BS Admin" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Bagstreet Admin</title>
+    <!-- Phones: follows on from the picture shown while the app opens (vite-plugins/launch-screens.ts),
+         and stays until there is something in #root. -->
+    <style>
+      .splash { display: none; }
+      @media (max-width: 767px) {
+        .splash { display: block; position: fixed; inset: 0; z-index: 100; background: #fff; }
+        .splash > img { position: absolute; top: calc(50% - 48px); left: calc(50% - 48px); width: 96px; height: 96px; border-radius: 22.5%; }
+        #root:not(:empty) ~ .splash { display: none; }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div class="splash" aria-hidden="true"><img src="/icon-192.png" alt="" /></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

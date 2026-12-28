@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { ChevronDown, LogOut, Settings, ShoppingBag } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
+import { OfflineNotice } from './OfflineNotice';
 import { useNotificationStream } from '@/hooks/useNotifications';
 import { USER_ROLE } from 'shared';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -79,6 +80,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [accountMenuOpen]);
 
   if (isLoading) {
+    // The splash from index.html, until the session is back.
+    if (isMobile) return <div role="status" aria-label="Loading" className="splash"><img src="/icon-192.png" alt="" /></div>;
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div role="status" aria-label="Loading" className="h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
@@ -221,6 +224,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </div>
               </div>
             </div>
+            <OfflineNotice />
           </header>}
 
           {/* Page Content */}

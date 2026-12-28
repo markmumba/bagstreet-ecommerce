@@ -38,7 +38,7 @@ function GiftVouchersPage() {
   const [checking, setChecking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const { data, isLoading, isError, error } = useGiftVouchers({ page, limit: LIMIT, status, search: debouncedSearch || undefined });
+  const { data, isLoading, isLoadingError: isError, error } = useGiftVouchers({ page, limit: LIMIT, status, search: debouncedSearch || undefined });
   const { data: summary } = useGiftVoucherSummary(isAdmin);
   const vouchers = data?.items ?? [];
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / LIMIT));
@@ -47,8 +47,8 @@ function GiftVouchersPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Gift vouchers">
-        <PhoneHeaderButton label="Check a voucher" onClick={() => setChecking(true)}><ScanSearch /></PhoneHeaderButton>
-        <PhoneHeaderButton label="Sell a gift voucher" onClick={() => setSelling(true)}><Plus /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="Check a voucher" onClick={() => setChecking(true)}><ScanSearch /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="Sell a gift voucher" onClick={() => setSelling(true)}><Plus /></PhoneHeaderButton>
       </PhoneHeader>
       <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
         <div className="max-md:hidden">

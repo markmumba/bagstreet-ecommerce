@@ -65,7 +65,7 @@ const emptyAdjust: AdjustForm = { delta: '', reason: 'ADMIN_ADJUSTMENT', note: '
 
 export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProps) {
   const productId = product?.id ?? '';
-  const { data: variants = [], isLoading } = useProductVariants(productId);
+  const { data: variants = [], isLoading, isLoadingError, error: loadError } = useProductVariants(productId);
   const createMutation = useCreateVariant(productId);
   const updateMutation = useUpdateVariant(productId);
   const deleteMutation = useDeleteVariant(productId);
@@ -215,11 +215,11 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
   const adjustFields = (
     <form onSubmit={handleAdjustSubmit} className="space-y-3">
       {isMobile && (
-        <div role="group" aria-label="Add or take away" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <div role="group" aria-label="Add or take away" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
           {[false, true].map((takeAway) => (
             <button key={String(takeAway)} type="button" aria-pressed={removing === takeAway}
               onClick={() => setAdjustForm(f => ({ ...f, delta: `${takeAway ? '-' : ''}${f.delta.replace('-', '')}` }))}
-              className={cn('min-h-11 rounded-lg text-sm font-medium', removing === takeAway ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
+              className={cn('min-h-11 rounded-full text-sm font-medium', removing === takeAway ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
               {takeAway ? 'Take away' : 'Add stock'}
             </button>
           ))}
@@ -401,7 +401,9 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
           </div>
         )}
 
-        {!isLoading && variants.length === 0 && (
+        {isLoadingError && <ErrorNotice>{errorMessage(loadError, 'Sizes couldn’t be loaded. Close this and open it again.')}</ErrorNotice>}
+
+        {!isLoading && !isLoadingError && variants.length === 0 && (
           <p className="text-sm text-muted-foreground py-4">{isMobile ? 'No sizes or colours yet. Add the first one to put this product in stock.' : 'No variants yet. Add one below.'}</p>
         )}
 

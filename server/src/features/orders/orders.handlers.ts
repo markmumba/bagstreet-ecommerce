@@ -5,6 +5,7 @@ import { success, paginated } from '@server/lib/response';
 import {
     AppError,
     BadRequestError,
+    ConflictError,
     ForbiddenError,
     InternalServerError,
     NotFoundError,
@@ -27,7 +28,7 @@ import { verifyOrderReceivedToken } from '../../lib/order-received-token';
 import { normalizeShippingAddress } from '../../lib/shipping-address';
 import { auditFromContext } from '@server/lib/audit';
 import { getClientIp } from '@server/lib/client-ip';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { resolveUnitPrice, saleIsActive } from '@server/lib/pricing';
 import { createOrderAccessToken, orderTokenRef } from '../../lib/order-received-token';
 import { orderAmountDue, summariseOrderPayments } from '../payments/order-balance';
@@ -400,12 +401,31 @@ export const ordersHandlers = {
             throw new ValidationError('Invalid walk-in sale data', validated.error.errors);
         }
 
+        const { idempotency_key: saleKey, ...details } = validated.data;
+        const sale = saleKey ? { key: saleKey, fingerprint: createHash('sha256').update(JSON.stringify(details)).digest('hex') } : undefined;
+        /** The answer when this sale was sent before and recorded; undefined when it's new. */
+        const alreadyRecorded = async () => {
+            const recorded = sale && await ordersQueries.findBySaleKey(sale.key);
+            if (!recorded) return undefined;
+            if (recorded.sale_fingerprint !== sale.fingerprint) {
+                throw new ConflictError(`This sale was already recorded as order ${recorded.order_number}, before you changed it. Check that order, then start a new sale for anything else`);
+            }
+            return success(c, toOrderResponse(recorded, await ordersQueries.findItemsByOrderId(recorded.id)), 'Walk-in sale recorded');
+        };
+        const earlier = await alreadyRecorded();
+        if (earlier) return earlier;
+
         // Same pricing as online orders, without delivery or discount codes. A gift voucher pays
         // what it can; the counter takes the rest.
         await assertCanTryVoucherCode(c, validated.data.voucher_code);
         const quote = await quoteOrder({ items: validated.data.items, voucher_code: validated.data.voucher_code }, { mode: 'walk_in' });
         await recordVoucherCodeResult(c, quote.voucher_problem);
-        if (quote.problems.length > 0) throw new BadRequestError(quote.problems[0]!);
+        if (quote.problems.length > 0) {
+            // Both copies can arrive together, and the first one takes the last of the stock.
+            const recorded = await alreadyRecorded();
+            if (recorded) return recorded;
+            throw new BadRequestError(quote.problems[0]!);
+        }
         const itemsWithPrice = orderItemsFromQuote(quote);
         const totalAmount = quote.total;
         const paidAtCounter = quote.amount_to_pay;
@@ -447,6 +467,7 @@ export const ordersHandlers = {
                 customerPhone,
                 customerEmail,
                 orderSource: ORDER_SOURCE.WALK_IN,
+                sale,
                 // Nothing taken at the counter when a gift voucher covers the whole sale.
                 payment: paidAtCounter > 0 ? {
                     provider: 'walk_in',
@@ -462,6 +483,8 @@ export const ordersHandlers = {
             staffActor(c),
             { paymentMetadata: { source: ORDER_SOURCE.WALK_IN, payment_method: validated.data.payment_method, recorded_by: actor.email }, request: requestOf(c) });
         } catch (err: any) {
+            const recorded = await alreadyRecorded();
+            if (recorded) return recorded;
             // Stock shortfalls and missing variants arrive as typed errors from Inventory.
             if (err instanceof AppError) throw err;
             throw new InternalServerError('Failed to record walk-in sale');

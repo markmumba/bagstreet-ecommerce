@@ -63,6 +63,8 @@ export const writeOffSchema = z.object({
 });
 
 export const createWalkInSaleSchema = z.object({
+    // Optional: an admin page opened before this existed doesn't send one.
+    idempotency_key: z.string().min(8).max(100).optional(),
     items: z
         .array(
             z.object({

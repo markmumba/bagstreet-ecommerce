@@ -1,4 +1,5 @@
 import { MutationCache, QueryClient } from '@tanstack/react-query';
+import { isOffline } from '@/lib/connection';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -33,6 +34,17 @@ export function createQueryClient() {
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME);
 
   const queryClient: QueryClient = new QueryClient({
+    defaultOptions: {
+      // Always try, and fail at once without internet: by default React Query waits for a connection,
+      // which leaves a page looking empty and sends a tapped "Save" whenever it returns.
+      // AuthContext refetches when the connection is back (lib/connection.ts).
+      queries: {
+        networkMode: 'always',
+        refetchOnReconnect: false,
+        retry: (failures) => failures < 3 && !isOffline(),
+      },
+      mutations: { networkMode: 'always' },
+    },
     mutationCache: new MutationCache({
       onSuccess: (_data, _variables, _context, mutation) => {
         if (mutation.meta?.invalidates === false) return;

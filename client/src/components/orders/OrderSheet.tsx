@@ -212,6 +212,7 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
               <div className="flex flex-wrap gap-2">
                 {inlineActions.map((action) => (
                   <Button
+                    needsInternet
                     key={action}
                     size="sm"
                     variant={isDrastic(action) ? 'outline' : 'default'}
@@ -401,7 +402,7 @@ export function OrderSheet({ order, open, onOpenChange }: OrderSheetProps) {
         {nextSteps.length > 0 && (
           <div className="phone-footer">
             {nextSteps.map((action) => (
-              <Button key={action} disabled={busy} onClick={() => handleAction(action)}>{actionLabel(action, current)}</Button>
+              <Button needsInternet key={action} disabled={busy} onClick={() => handleAction(action)}>{actionLabel(action, current)}</Button>
             ))}
           </div>
         )}

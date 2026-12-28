@@ -272,7 +272,7 @@ function OrdersPage() {
     });
   };
 
-  const { data: res, isLoading, error, refetch, isRefetching } = useOrders({
+  const { data: res, isLoading, isLoadingError, error: loadError, refetch, isRefetching } = useOrders({
     page,
     limit: LIMIT,
     status: statusFilter || undefined,
@@ -281,6 +281,8 @@ function OrdersPage() {
     dir: sortDir,
   });
 
+  // Orders already on screen stay there when refreshing them fails.
+  const error = isLoadingError ? loadError : null;
   const orders: OrderResponse[] = res?.items ?? [];
   const total = res?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
@@ -537,11 +539,11 @@ function OrdersPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Orders">
-        {canCreateWalkInSale && <PhoneHeaderButton label="New walk-in sale" onClick={() => setWalkInOpen(true)}><Plus /></PhoneHeaderButton>}
+        {canCreateWalkInSale && <PhoneHeaderButton needsInternet label="New walk-in sale" onClick={() => setWalkInOpen(true)}><Plus /></PhoneHeaderButton>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuItem disabled={isExporting || total === 0} onSelect={exportCsv}><Download />{isExporting ? 'Exporting…' : 'Export CSV'}</DropdownMenuItem>
+            <DropdownMenuItem needsInternet disabled={isExporting || total === 0} onSelect={exportCsv}><Download />{isExporting ? 'Exporting…' : 'Export CSV'}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </PhoneHeader>
@@ -643,12 +645,12 @@ function OrdersPage() {
                   {total} order{total !== 1 ? 's' : ''}
                 </span>
                 {canCreateWalkInSale && (
-                  <Button size="sm" onClick={() => setWalkInOpen(true)}>
+                  <Button needsInternet size="sm" onClick={() => setWalkInOpen(true)}>
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
                     Walk-in sale
                   </Button>
                 )}
-                <Button variant="outline" size="sm" onClick={exportCsv} disabled={isExporting || total === 0}>
+                <Button needsInternet variant="outline" size="sm" onClick={exportCsv} disabled={isExporting || total === 0}>
                   <Download className="mr-1.5 h-3.5 w-3.5" />
                   {isExporting ? 'Exporting…' : 'Export CSV'}
                 </Button>

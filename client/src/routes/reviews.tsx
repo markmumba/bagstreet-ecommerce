@@ -41,7 +41,7 @@ function ReviewsPage() {
   const status: ReviewStatus = isReviewStatus(list.params.status) ? list.params.status : REVIEW_STATUS.PENDING;
   const tab = TABS.find((t) => t.status === status)!;
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useAdminReviews({ status, page, limit: LIMIT });
+  const { data, isLoading, isLoadingError: isError, error, refetch, isFetching } = useAdminReviews({ status, page, limit: LIMIT });
   const { data: counts } = useReviewCounts();
   const reviews = data?.items ?? [];
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / LIMIT));
@@ -75,7 +75,7 @@ function ReviewsPage() {
             ))}
           </div>
 
-          <div className="phone-cards md:divide-y">
+          <div className="phone-list md:divide-y">
             {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading reviews…</p>}
             {isError && (
               <div className="flex flex-col items-start gap-3 p-4">

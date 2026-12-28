@@ -18,6 +18,8 @@
 # can only talk to the API and load images from the media CDN. If a script ever gets injected, it
 # can't load more code or send data elsewhere. The built apps have no inline scripts; inline
 # styles stay allowed because UI libraries set them. STORAGE_PUBLIC_URL must be an origin (no path).
+# Phones keep the admin's page together with these headers (client/public/sw.js): a change here
+# reaches them only with the next change to the admin itself.
 (csp) {
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: {$STORAGE_PUBLIC_URL}; connect-src 'self' https://{$API_DOMAIN}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }

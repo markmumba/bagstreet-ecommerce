@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { ProductListSort, ProductResponse } from 'shared';
 import { ArrowDown, ArrowUp, Boxes, Copy, Eye, EyeOff, ImageIcon, Link2, MoreHorizontal, Package, Pencil, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
+import { useOffline } from '@/lib/connection';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -10,12 +12,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { noteColor, stockOf } from '@/lib/product-stock';
 import { PhoneList, PhoneListLoading, PhoneRow, PhoneRowMeta } from '@/components/layout/phone';
 
 type Product = ProductResponse;
 
 /** Everything a row can do. The page owns the dialogs and sheets these open. */
 export interface ProductRowActions {
+  /** Phones: the product's own page. */
+  view: (product: Product) => void;
   edit: (product: Product) => void;
   openStock: (product: Product) => void;
   openPairings: (product: Product) => void;
@@ -92,22 +97,23 @@ export function ProductsDataTable({
             <PhoneRow
               key={product.id}
               title={product.name}
-              image={<ProductPhoto product={product} size="lg" />}
+              image={<ProductPhoto product={product} size="xl" />}
               selected={selecting && selectedIds.has(product.id)}
               leading={selecting && (
                 <label className="flex w-12 items-center justify-center">
                   <SelectBox checked={selectedIds.has(product.id)} onChange={() => toggleOne(product.id)} label={`Select ${product.name}`} />
                 </label>
               )}
-              onOpen={() => (selecting ? toggleOne(product.id) : actions.edit(product))}
+              onOpen={() => (selecting ? toggleOne(product.id) : actions.view(product))}
               menuLabel={product.name}
               menu={!selecting && <MenuItems product={product} actions={actions} />}
             >
               <PhoneRowMeta className="tabular-nums">
                 <span className="font-medium text-foreground">{formatMoney(product.sale_price ?? product.price)}</span>
                 {product.sale_price != null && <span className="line-through">{formatMoney(product.price)}</span>}
+                {fitsOneLine(product) && <>·<PhoneStock product={product} /></>}
               </PhoneRowMeta>
-              <PhoneRowMeta><PhoneStock product={product} /></PhoneRowMeta>
+              {!fitsOneLine(product) && <PhoneRowMeta><PhoneStock product={product} /></PhoneRowMeta>}
               {(product.is_featured || product.sale_price != null || !product.is_active) && (
                 <span className="mt-1 flex gap-1.5"><ProductLabels product={product} /></span>
               )}
@@ -268,15 +274,26 @@ function ProductIdentity({ product, onOpen, size = 'md' }: { product: Product; o
   );
 }
 
-function ProductPhoto({ product, size }: { product: Product; size: 'md' | 'lg' }) {
+const PHOTO_SIZES = {
+  md: { px: 40, className: 'size-10 rounded-md' },
+  lg: { px: 56, className: 'size-14 rounded-md' },
+  xl: { px: 64, className: 'size-16 rounded-xl' },
+};
+
+function ProductPhoto({ product, size }: { product: Product; size: keyof typeof PHOTO_SIZES }) {
+  const { px, className } = PHOTO_SIZES[size];
+  // Without a connection, photos never opened on this device can't load; tried again when it's back.
+  const [missing, setMissing] = useState<string>();
+  const offline = useOffline();
   return (
-    <div className={cn('shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border', size === 'lg' ? 'h-14 w-14' : 'h-10 w-10')}>
-      {product.image_url ? (
+    <div className={cn('shrink-0 overflow-hidden bg-muted ring-1 ring-border', className)}>
+      {product.image_url && !(offline && missing === product.image_url) ? (
         <img
           src={product.image_url}
+          onError={() => setMissing(product.image_url ?? undefined)}
           alt=""
-          width={size === 'lg' ? 56 : 40}
-          height={size === 'lg' ? 56 : 40}
+          width={px}
+          height={px}
           loading="lazy"
           className={cn('h-full w-full object-cover', !product.is_active && 'opacity-50 grayscale')}
         />
@@ -325,22 +342,8 @@ function PriceValue({ product, inline }: { product: Product; inline?: boolean })
   );
 }
 
-/** Total stock, and a note only when something needs restocking. */
-function stockOf(product: Product) {
-  const total = product.total_stock ?? product.stock;
-  const soldOut = product.out_of_stock_variant_count ?? 0;
-  const low = product.low_stock_variant_count ?? 0;
-  const note = total === 0
-    ? { text: 'Sold out', tone: 'danger' }
-    : soldOut > 0
-    ? { text: `${soldOut} size${soldOut === 1 ? '' : 's'} sold out`, tone: 'danger' }
-    : low > 0
-    ? { text: `${low} size${low === 1 ? '' : 's'} low`, tone: 'warning' }
-    : null;
-  return { total, note };
-}
-
-const noteColor = (tone: string) => (tone === 'danger' ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-warning-text)]');
+/** A second price or a restocking note needs the stock on a line of its own. */
+const fitsOneLine = (product: Product) => product.sale_price == null && !stockOf(product).note;
 
 /** Stock on a phone row: the row opens the product, so this is plain text. */
 function PhoneStock({ product }: { product: Product }) {
@@ -389,23 +392,23 @@ function RowMenu({ product, actions }: { product: Product; actions: ProductRowAc
   );
 }
 
-function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
+export function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
   return (
     <>
-      <DropdownMenuItem onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => actions.openStock(product)}><Boxes />Stock and sizes</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.openSale(product)}><Tag />{product.sale_price != null ? 'Change sale price' : 'Set sale price'}</DropdownMenuItem>
+      <DropdownMenuItem needsInternet onSelect={() => actions.openPairings(product)}><Link2 />Goes well with</DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => actions.toggleFeatured(product)}>
+      <DropdownMenuItem needsInternet onSelect={() => actions.toggleFeatured(product)}>
         {product.is_featured ? <><StarOff />Remove from featured</> : <><Star />Feature on homepage</>}
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => actions.toggleVisible(product)}>
+      <DropdownMenuItem needsInternet onSelect={() => actions.toggleVisible(product)}>
         {product.is_active ? <><EyeOff />Hide from shop</> : <><Eye />Show in shop</>}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => actions.copySku(product)}><Copy />Copy SKU</DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
+      <DropdownMenuItem needsInternet variant="destructive" onSelect={() => actions.remove(product)}><Trash2 />Remove…</DropdownMenuItem>
     </>
   );
 }

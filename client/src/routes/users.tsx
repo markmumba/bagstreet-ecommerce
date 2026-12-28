@@ -63,13 +63,14 @@ function UsersPage() {
   const setRoleFilter = (role: string) => list.update({ role });
   const setStatusFilter = (status: string) => list.update({ status });
 
-  const { data: res, isLoading, error } = useUsers({
+  const { data: res, isLoading, isLoadingError, error: loadError } = useUsers({
     page,
     limit: LIMIT,
     search: debouncedSearch || undefined,
     role: roleFilter || undefined,
     status: statusFilter || undefined,
   });
+  const error = isLoadingError ? loadError : null;
 
   const users: UserResponse[] = res?.items ?? [];
   const hasFilters = Boolean(debouncedSearch || roleFilter || statusFilter);
@@ -182,7 +183,7 @@ function UsersPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Users">
-        <PhoneHeaderButton label="New user" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="New user" onClick={handleCreate}><Plus /></PhoneHeaderButton>
       </PhoneHeader>
       <div className="flex flex-col gap-3 p-4 md:hidden">
         <PhoneSearch value={search} onChange={setSearch} label="Search users by name or email" placeholder="Search name or email">

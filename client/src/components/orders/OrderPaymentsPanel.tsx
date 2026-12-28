@@ -58,12 +58,12 @@ function entryLabel(entry: LedgerEntryResponse) {
 
 /** Ledger-backed money view of an order, with the admin "Record refund" action. */
 export function OrderPaymentsPanel({ orderId, canRefund }: { orderId: string; canRefund: boolean }) {
-  const { data: payments, isLoading, isError } = useOrderPayments(orderId);
+  const { data: payments, isLoading, error } = useOrderPayments(orderId);
   const [formOpen, setFormOpen] = useState(false);
 
   if (isLoading) return <div role="status" aria-label="Loading payments" className="h-24 animate-pulse rounded-xl bg-muted/40" />;
-  if (isError || !payments) {
-    return <ErrorNotice>Payment history couldn’t be loaded. Close the order and open it again.</ErrorNotice>;
+  if (!payments) {
+    return <ErrorNotice>{errorMessage(error, 'Payment history couldn’t be loaded. Close the order and open it again.')}</ErrorNotice>;
   }
 
   const { summary, entries } = payments;
@@ -144,7 +144,7 @@ export function OrderPaymentsPanel({ orderId, canRefund }: { orderId: string; ca
       )}
 
       {canRefund && summary.refundable > 0 && !formOpen && (
-        <Button variant="outline" size="sm" className="self-start" onClick={() => setFormOpen(true)}>
+        <Button needsInternet variant="outline" size="sm" className="self-start" onClick={() => setFormOpen(true)}>
           <Undo2 className="h-4 w-4" />
           Record refund
         </Button>

@@ -16,6 +16,7 @@
     "test:recovery": "bun run src/scripts/test-cart-recovery.ts",
     "test:compliance": "bun run src/scripts/test-compliance.ts",
     "test:integration": "bun run src/scripts/test-order-integrity.ts",
+    "test:walk-in-sales": "bun run src/scripts/test-walk-in-sales.ts",
     "test:sessions": "bun run src/scripts/test-sessions.ts",
     "test:revocation": "bun run src/scripts/test-account-revocation.ts",
     "test:vouchers": "bun run src/scripts/test-gift-vouchers.ts",

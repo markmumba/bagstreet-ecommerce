@@ -39,11 +39,12 @@ function CategoriesPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const { data: res, isLoading, error } = useCategories({
+  const { data: res, isLoading, isLoadingError, error: loadError } = useCategories({
     page,
     limit: LIMIT,
     search: debouncedSearch || undefined,
   });
+  const error = isLoadingError ? loadError : null;
 
   const categories = res?.items ?? [];
   const total = res?.total ?? 0;
@@ -195,7 +196,7 @@ function CategoriesPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Categories">
-        <PhoneHeaderButton label="New category" onClick={handleCreate}><Plus /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="New category" onClick={handleCreate}><Plus /></PhoneHeaderButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
           <DropdownMenuContent>

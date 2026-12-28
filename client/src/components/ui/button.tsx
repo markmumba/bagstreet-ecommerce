@@ -2,6 +2,7 @@ import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { useOffline } from "@/lib/connection"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -23,7 +24,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-lg gap-1.5 px-3 has-[>svg]:px-2.5",
+        sm: "h-8 rounded-lg gap-1.5 px-3 has-[>svg]:px-2.5 max-md:px-4 max-md:has-[>svg]:px-3.5",
         lg: "h-10 rounded-xl px-6 has-[>svg]:px-4",
         icon: "size-9",
       },
@@ -40,16 +41,22 @@ function Button({
   variant,
   size,
   asChild = false,
+  needsInternet = false,
+  disabled,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** Switched off while there is no internet. */
+    needsInternet?: boolean
   }) {
+  const offline = useOffline()
   const Comp = asChild ? Slot : "button"
 
   return (
     <Comp
       data-slot="button"
+      disabled={disabled || (needsInternet && offline)}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

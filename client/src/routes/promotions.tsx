@@ -109,7 +109,7 @@ function PromotionsPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Promotions">
-        <PhoneHeaderButton label="New promo code" onClick={() => setPhoneForm('code')}><Plus /></PhoneHeaderButton>
+        <PhoneHeaderButton needsInternet label="New promo code" onClick={() => setPhoneForm('code')}><Plus /></PhoneHeaderButton>
       </PhoneHeader>
       <div className="flex flex-col gap-6 p-4 sm:p-6">
         <button type="button" onClick={() => setPhoneForm('threshold')}
@@ -270,7 +270,7 @@ function PromotionsPage() {
               <div className="border-b px-4 py-3 max-md:border-0 max-md:px-0">
                 <h2 className="text-sm font-semibold">Promo codes</h2>
               </div>
-              <div className="phone-cards md:divide-y">
+              <div className="phone-list md:divide-y">
                 {discountsLoading && <p className="p-4 text-sm text-muted-foreground">Loading codes…</p>}
                 {!discountsLoading && discounts.length === 0 && (
                   <p className="p-4 text-sm text-muted-foreground">No promo codes yet.</p>
@@ -316,7 +316,7 @@ function PromotionsPage() {
               <div className="border-b px-4 py-3 max-md:border-0 max-md:px-0">
                 <h2 className="text-sm font-semibold">Active flash sales</h2>
               </div>
-              <div className="phone-cards md:divide-y">
+              <div className="phone-list md:divide-y">
                 {sales.length === 0 && <p className="p-4 text-sm text-muted-foreground">No products are currently on sale.</p>}
                 {sales.map((product) => (
                   <div key={product.id} className="grid gap-3 p-4 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center md:grid-cols-[1fr_auto] md:items-center">
