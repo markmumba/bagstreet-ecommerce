@@ -14,6 +14,7 @@ const compactNumber = new Intl.NumberFormat('en-KE', { notation: 'compact', maxi
 const plainNumber = new Intl.NumberFormat('en-KE');
 const date = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE });
 const shortDate = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', timeZone: TIME_ZONE });
+const weekdayDate = new Intl.DateTimeFormat('en-KE', { weekday: 'long', day: 'numeric', month: 'short', timeZone: TIME_ZONE });
 const dateTime = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
 const time = new Intl.DateTimeFormat('en-KE', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
 // en-CA formats dates as YYYY-MM-DD.
@@ -44,6 +45,11 @@ export function formatDate(value: string | number | Date): string {
 /** "17 Oct" */
 export function formatShortDate(value: string | number | Date): string {
   return shortDate.format(toDate(value));
+}
+
+/** "Saturday, 17 Oct" */
+export function formatWeekday(value: string | number | Date): string {
+  return weekdayDate.format(toDate(value));
 }
 
 /** "17 Oct 2026, 13:52" */

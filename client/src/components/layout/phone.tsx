@@ -38,7 +38,7 @@ export function PhoneHeader({ title, back = { to: '/more', title: 'More' }, chil
             <ArrowLeft className="size-5" />
           </Link>
         )}
-        <h1 className={cn('min-w-0 flex-1 truncate font-semibold', isTab ? 'pl-2 text-[18px]' : 'text-lg')}>{title}</h1>
+        <h1 className={cn('min-w-0 flex-1 truncate font-semibold', isTab ? 'pl-2 text-[22px] tracking-tight' : 'text-[18px]')}>{title}</h1>
         {children}
         <NotificationBell />
       </div>
