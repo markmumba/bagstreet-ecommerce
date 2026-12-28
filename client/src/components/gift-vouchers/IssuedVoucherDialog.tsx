@@ -75,7 +75,7 @@ export function IssuedVoucherDialog({ voucher, onClose, replaced = false }: { vo
         <p className="text-sm text-muted-foreground md:hidden">
           {replaced ? 'The old code no longer works. ' : ''}Give this code to the customer now. It can’t be shown again after you leave this page.
         </p>
-        <div className="rounded-xl border border-dashed bg-muted/30 px-4 py-5 text-center">
+        <div className="rounded-xl border border-dashed px-4 py-5 text-center">
           <p className="select-all break-all font-mono text-xl font-semibold tracking-wider">{voucher.code}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             Valid until {formatDate(voucher.expires_at)}{voucher.recipient_name ? ` · for ${voucher.recipient_name}` : ''}

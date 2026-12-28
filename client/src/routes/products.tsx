@@ -618,7 +618,7 @@ function ProductsPage() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+              <div className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">What happens next</p>
                 <ul className="mt-2 list-disc space-y-1 pl-4">
                   <li>If this product has never been ordered, it will be permanently deleted.</li>

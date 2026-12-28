@@ -44,7 +44,7 @@ import { ErrorNotice, errorMessage } from '@/components/ui/notice';
 export const Route = createFileRoute('/orders')({
   // Filters, page and sort live in the URL, so refresh, Back and shared links keep them.
   validateSearch: z.object({
-    order_id: z.string().optional(),
+    order_id: z.coerce.string().optional(),
     status: z.string().optional().catch(undefined),
     payment: z.string().optional().catch(undefined),
     page: z.coerce.number().int().min(1).optional().catch(undefined),

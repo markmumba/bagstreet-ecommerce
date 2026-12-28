@@ -4,6 +4,7 @@ import { Boxes, ChevronRight, Eye, ImageIcon, Link2, MoreHorizontal, Pencil, Sta
 import { useProducts } from '@/hooks/useProducts';
 import { useProductVariants } from '@/hooks/useVariants';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { SwitchTrack } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuPhoneTitle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -182,9 +183,7 @@ function SwitchRow({ icon: Icon, title, on, onChange }: { icon: React.ElementTyp
       <button type="button" role="switch" disabled={offline} aria-checked={on} onClick={onChange} className={rowClass}>
         <Icon className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
         <span className="flex-1 text-base">{title}</span>
-        <span aria-hidden="true" className={cn('h-[30px] w-[50px] rounded-full p-0.5 transition-colors', on ? 'bg-[oklch(0.65_0.17_148)]' : 'bg-[var(--color-border-strong)]')}>
-          <span className={cn('ui-toggle-thumb block size-[26px] rounded-full bg-white shadow-sm', on && 'translate-x-5')} />
-        </span>
+        <SwitchTrack on={on} />
       </button>
     </li>
   );

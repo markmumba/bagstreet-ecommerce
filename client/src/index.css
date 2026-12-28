@@ -375,8 +375,8 @@
     --text-3xl: 1.625rem;
   }
 
-  /* White screen, softly tinted panels: wider screens are the other way round. */
-  :root { --background: oklch(1 0 0); --card: var(--color-bg-canvas); }
+  /* Everything is white; a line or space sets things apart. (Wider screens: white cards on a tinted page.) */
+  :root { --background: oklch(1 0 0); }
   .select-box:not(:checked) { background: var(--background); }
 
   /*

@@ -19,9 +19,8 @@ export function useUpdateOrderHandoverSettings() {
 
   return useMutation({
     mutationFn: (data: OrderHandoverUpdate) => settingsService.updateOrderHandover(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.orderHandover() });
-    },
+    // Stays pending until the new setting is loaded, so the switch doesn't flick back.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKeys.orderHandover() }),
   });
 }
 

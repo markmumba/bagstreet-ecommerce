@@ -449,7 +449,7 @@ export function ProductDialog({ open, onOpenChange, product, onOpenStock }: Prod
                     </div>
                   </>
                 ) : (
-                  <div className="flex gap-2 overflow-x-auto rounded-lg border bg-muted/30 p-2">
+                  <div className="flex gap-2 overflow-x-auto rounded-lg border p-2">
                     {(product.images?.length ? product.images : [{ id: 'primary', url: product.image_url }]).map((image, index) => (
                       <div key={image.id} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
                         <img
