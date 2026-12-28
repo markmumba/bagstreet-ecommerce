@@ -11,6 +11,9 @@ export const ORDER_STATUS = {
     REFUNDED: 'REFUNDED',
 } as const;
 
+/** Orders list filter: paid, and still to be packed or handed to a rider. */
+export const ORDERS_TO_SEND = 'TO_SEND';
+
 export type OrderStatus = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
 
 export const PAYMENT_STATUS = {

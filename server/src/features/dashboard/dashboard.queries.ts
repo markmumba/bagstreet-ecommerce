@@ -1,11 +1,16 @@
 import { sql } from '@server/lib/db';
 import { LEDGER_DIRECTION, ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS } from 'shared/dist';
 import { env } from '@server/config/env';
+import { shopDay } from '@server/lib/shop-day';
 import { LEDGER_ENTRY } from '../payments/order-balance';
+import { productsQueries } from '../products/products.queries';
 
 /** Ledger entries that make up revenue: money in for an order, and money given back. */
 const MONEY_IN_ENTRY_TYPES = [LEDGER_ENTRY.PAYMENT_CAPTURED, LEDGER_ENTRY.VOUCHER_REDEEMED];
 const REVENUE_ENTRY_TYPES = [...MONEY_IN_ENTRY_TYPES, LEDGER_ENTRY.REFUND_ISSUED, LEDGER_ENTRY.PAYMENT_REVERSED];
+
+/** Paid and still in the shop: the same orders as the list's "To send" filter. */
+const TO_SEND_STATUSES: string[] = [ORDER_STATUS.CONFIRMED, ORDER_STATUS.PROCESSING];
 
 type Numeric = number | string | null | undefined;
 
@@ -14,18 +19,27 @@ export interface DashboardOverview {
     summary: {
         paid_revenue_today: number;
         paid_revenue_7d: number;
+        /** The 7 days before those, to compare with. */
+        paid_revenue_prev_7d: number;
         paid_revenue_30d: number;
         paid_orders_today: number;
         orders_to_fulfill: number;
+        /** `orders_to_fulfill` without the ones already out for delivery. */
+        orders_to_send: number;
         unpaid_pending_orders: number;
         failed_payment_orders: number;
         low_stock_variants: number;
         out_of_stock_variants: number;
         active_products: number;
+        /** Products with at least one size or colour sold out, or running low. */
+        out_of_stock_products: number;
+        low_stock_products: number;
     };
     revenue_trend: { date: string; revenue: number; orders: number }[];
     status_counts: { status: string; count: number }[];
     fulfillment_queue: DashboardOrderItem[];
+    /** The paid orders waiting longest to be sent. */
+    send_next: DashboardOrderItem[];
     payment_issues: DashboardOrderItem[];
     stock_risks: DashboardStockRisk[];
     top_products: DashboardTopProduct[];
@@ -105,12 +119,15 @@ function toOrderItem(row: any): DashboardOrderItem {
 
 export const dashboardQueries = {
     overview: async (): Promise<DashboardOverview> => {
+        const today = shopDay();
         const [summary] = await sql<{
             paid_revenue_today: string;
             paid_revenue_7d: string;
+            paid_revenue_prev_7d: string;
             paid_revenue_30d: string;
             paid_orders_today: string;
             orders_to_fulfill: string;
+            orders_to_send: string;
             unpaid_pending_orders: string;
             failed_payment_orders: string;
         }[]>`
@@ -120,7 +137,7 @@ export const dashboardQueries = {
                     FROM payment_ledger_entries
                     WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
                       AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
-                      AND created_at >= CURRENT_DATE
+                      AND created_at >= ${today.start}::timestamp
                 ) AS paid_revenue_today,
                 (
                     SELECT COALESCE(SUM(CASE WHEN direction = ${LEDGER_DIRECTION.CREDIT} THEN amount ELSE -amount END), 0)
@@ -134,18 +151,29 @@ export const dashboardQueries = {
                     FROM payment_ledger_entries
                     WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
                       AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
+                      AND created_at >= NOW() - INTERVAL '14 days'
+                      AND created_at < NOW() - INTERVAL '7 days'
+                ) AS paid_revenue_prev_7d,
+                (
+                    SELECT COALESCE(SUM(CASE WHEN direction = ${LEDGER_DIRECTION.CREDIT} THEN amount ELSE -amount END), 0)
+                    FROM payment_ledger_entries
+                    WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
+                      AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
                       AND created_at >= NOW() - INTERVAL '30 days'
                 ) AS paid_revenue_30d,
                 COUNT(*) FILTER (
                     WHERE payment_status = ${PAYMENT_STATUS.PAID}
                       AND status NOT IN (${ORDER_STATUS.CANCELLED}, ${ORDER_STATUS.REFUNDED})
                       AND order_source <> ${ORDER_SOURCE.GIFT_VOUCHER}
-                      AND paid_at >= CURRENT_DATE
+                      AND paid_at >= ${today.start}::timestamp
                 ) AS paid_orders_today,
                 COUNT(*) FILTER (
                     WHERE payment_status = ${PAYMENT_STATUS.PAID}
                       AND status IN (${ORDER_STATUS.CONFIRMED}, ${ORDER_STATUS.PROCESSING}, ${ORDER_STATUS.SHIPPED})
                 ) AS orders_to_fulfill,
+                COUNT(*) FILTER (
+                    WHERE payment_status = ${PAYMENT_STATUS.PAID} AND status IN ${sql(TO_SEND_STATUSES)}
+                ) AS orders_to_send,
                 COUNT(*) FILTER (
                     WHERE payment_status = ${PAYMENT_STATUS.UNPAID}
                       AND status = ${ORDER_STATUS.PENDING}
@@ -177,9 +205,11 @@ export const dashboardQueries = {
             WHERE is_active = true
         `;
 
+        const productCounts = await productsQueries.adminViewCounts({ search: '', categoryId: null });
+
         const revenueRows = await sql<{ date: string; revenue: string; orders: string }[]>`
             WITH days AS (
-                SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day')::date AS day
+                SELECT generate_series(${shopDay(29).date}::date, ${today.date}::date, INTERVAL '1 day')::date AS day
             )
             SELECT
                 TO_CHAR(days.day, 'YYYY-MM-DD') AS date,
@@ -187,7 +217,7 @@ export const dashboardQueries = {
                 COUNT(DISTINCT CASE WHEN ple.entry_type IN ${sql(MONEY_IN_ENTRY_TYPES)} THEN ple.order_id END) AS orders
             FROM days
             LEFT JOIN payment_ledger_entries ple
-              ON ple.created_at::date = days.day
+              ON (ple.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi')::date = days.day
              AND ple.entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
              -- A voucher sale is money owed to the holder, not revenue: it counts when the voucher is spent.
              AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = ple.order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
@@ -202,7 +232,7 @@ export const dashboardQueries = {
             ORDER BY status ASC
         `;
 
-        const fulfillmentRows = await sql<any[]>`
+        const paidOrders = (statuses: string[], limit: number) => sql<any[]>`
             SELECT
                 o.id,
                 o.order_number,
@@ -219,11 +249,13 @@ export const dashboardQueries = {
             FROM orders o
             LEFT JOIN order_items oi ON oi.order_id = o.id
             WHERE o.payment_status = ${PAYMENT_STATUS.PAID}
-              AND o.status IN (${ORDER_STATUS.CONFIRMED}, ${ORDER_STATUS.PROCESSING}, ${ORDER_STATUS.SHIPPED})
+              AND o.status IN ${sql(statuses)}
             GROUP BY o.id
             ORDER BY COALESCE(o.paid_at, o.created_at) ASC
-            LIMIT 8
+            LIMIT ${limit}
         `;
+        const fulfillmentRows = await paidOrders([...TO_SEND_STATUSES, ORDER_STATUS.SHIPPED], 8);
+        const sendNextRows = await paidOrders(TO_SEND_STATUSES, 3);
 
         const paymentIssueRows = await sql<any[]>`
             SELECT
@@ -323,14 +355,18 @@ export const dashboardQueries = {
             summary: {
                 paid_revenue_today: toNumber(summary?.paid_revenue_today),
                 paid_revenue_7d: toNumber(summary?.paid_revenue_7d),
+                paid_revenue_prev_7d: toNumber(summary?.paid_revenue_prev_7d),
                 paid_revenue_30d: toNumber(summary?.paid_revenue_30d),
                 paid_orders_today: toInt(summary?.paid_orders_today),
                 orders_to_fulfill: toInt(summary?.orders_to_fulfill),
+                orders_to_send: toInt(summary?.orders_to_send),
                 unpaid_pending_orders: toInt(summary?.unpaid_pending_orders),
                 failed_payment_orders: toInt(summary?.failed_payment_orders),
                 low_stock_variants: toInt(stockSummary?.low_stock_variants),
                 out_of_stock_variants: toInt(stockSummary?.out_of_stock_variants),
                 active_products: toInt(productSummary?.active_products),
+                out_of_stock_products: productCounts.out,
+                low_stock_products: productCounts.low,
             },
             revenue_trend: revenueRows.map((row) => ({
                 date: row.date,
@@ -342,6 +378,7 @@ export const dashboardQueries = {
                 count: toInt(row.count),
             })),
             fulfillment_queue: fulfillmentRows.map(toOrderItem),
+            send_next: sendNextRows.map(toOrderItem),
             payment_issues: paymentIssueRows.map(toOrderItem),
             stock_risks: stockRows.map((row) => ({
                 variant_id: String(row.variant_id),

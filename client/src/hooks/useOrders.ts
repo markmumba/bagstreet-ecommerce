@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { dashboardKeys } from '@/hooks/useDashboard';
 import { ordersService, type OrderListParams } from '@/services/orders.service';
 import { productKeys } from '@/hooks/useProducts';
 import type { OrderStatus, RecordRefundRequest, WalkInSaleRequest } from 'shared';
@@ -81,6 +82,7 @@ export function useCreateWalkInSale() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
       queryClient.invalidateQueries({ queryKey: productKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }

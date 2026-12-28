@@ -82,7 +82,7 @@ export interface ProductResponse {
 }
 
 /** Saved views on the admin products list. `restock`: some size is low or sold out. `hidden`: not on the shop. */
-export const PRODUCT_LIST_VIEWS = ['restock', 'sale', 'featured', 'hidden'] as const;
+export const PRODUCT_LIST_VIEWS = ['restock', 'out', 'low', 'sale', 'featured', 'hidden'] as const;
 export type ProductListView = typeof PRODUCT_LIST_VIEWS[number];
 
 /** Admin products list order, applied across every page (not just the one on screen). */

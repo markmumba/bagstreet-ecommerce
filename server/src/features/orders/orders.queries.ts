@@ -1,7 +1,7 @@
 import { sql } from '../../lib/db';
 import { assertRecoveryCheckoutUnpaid, attachRecoveryOrder } from '../cart-recovery/recovery.queries';
 import { toJsonbParam } from '../../lib/json-column';
-import { LEDGER_DIRECTION, ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, LEGAL_POLICIES } from 'shared/dist';
+import { LEDGER_DIRECTION, ORDER_SOURCE, ORDER_STATUS, ORDERS_TO_SEND, PAYMENT_STATUS, LEGAL_POLICIES } from 'shared/dist';
 import type { GiftVoucherDeliverTo, Order, OrderSource, OrderStatus, PaymentStatus, ShippingAddress } from 'shared/dist';
 import { randomBytes } from 'node:crypto';
 import { TooManyRequestsError } from '../../lib/errors';
@@ -148,7 +148,9 @@ export const ordersQueries = {
         const { by, dir } = sort;
         return await sql<OrderRow[]>`
             SELECT * FROM orders
-            WHERE (${status}::text IS NULL OR status = ${status}::text)
+            WHERE (${status}::text IS NULL OR status = ${status}::text
+                   OR (${status}::text = ${ORDERS_TO_SEND} AND payment_status = ${PAYMENT_STATUS.PAID}
+                       AND status IN (${ORDER_STATUS.CONFIRMED}, ${ORDER_STATUS.PROCESSING})))
               AND (${paymentStatus}::text IS NULL OR payment_status = ${paymentStatus}::text)
             ORDER BY
                 CASE WHEN ${by} = 'total' AND ${dir} = 'asc' THEN total_amount END ASC,
@@ -166,7 +168,9 @@ export const ordersQueries = {
     countAll: async (status: string | null, paymentStatus: string | null): Promise<number> => {
         const [result] = await sql<[{ count: string }]>`
             SELECT COUNT(*) as count FROM orders
-            WHERE (${status}::text IS NULL OR status = ${status}::text)
+            WHERE (${status}::text IS NULL OR status = ${status}::text
+                   OR (${status}::text = ${ORDERS_TO_SEND} AND payment_status = ${PAYMENT_STATUS.PAID}
+                       AND status IN (${ORDER_STATUS.CONFIRMED}, ${ORDER_STATUS.PROCESSING})))
               AND (${paymentStatus}::text IS NULL OR payment_status = ${paymentStatus}::text)
         `;
         return parseInt(result.count, 10);
@@ -386,13 +390,13 @@ export const ordersQueries = {
     getStats: async (): Promise<{ dailyRevenue: { date: string; revenue: number }[]; statusCounts: { status: string; count: number }[] }> => {
         const daily = await sql<{ date: string; revenue: string }[]>`
             SELECT
-                TO_CHAR(created_at::date, 'YYYY-MM-DD') AS date,
+                TO_CHAR((created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi')::date, 'YYYY-MM-DD') AS date,
                 COALESCE(SUM(CASE WHEN direction = ${LEDGER_DIRECTION.CREDIT} THEN amount ELSE -amount END), 0) AS revenue
             FROM payment_ledger_entries
             WHERE entry_type IN ${sql([LEDGER_ENTRY.PAYMENT_CAPTURED, LEDGER_ENTRY.REFUND_ISSUED, LEDGER_ENTRY.PAYMENT_REVERSED])}
               AND created_at >= NOW() - INTERVAL '30 days'
-            GROUP BY created_at::date
-            ORDER BY created_at::date ASC
+            GROUP BY (created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi')::date
+            ORDER BY (created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi')::date ASC
         `;
 
         const statusRows = await sql<{ status: string; count: string }[]>`

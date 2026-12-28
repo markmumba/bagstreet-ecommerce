@@ -135,6 +135,9 @@ export const productsQueries = {
             FROM stocked
             WHERE CASE ${filters.view}::text
                 WHEN 'restock' THEN low_stock_variant_count + out_of_stock_variant_count > 0
+                -- What customers can't buy now, or soon can't: hidden products don't count.
+                WHEN 'out' THEN is_active AND out_of_stock_variant_count > 0
+                WHEN 'low' THEN is_active AND low_stock_variant_count > 0
                 WHEN 'sale' THEN on_sale
                 WHEN 'featured' THEN is_featured
                 WHEN 'hidden' THEN NOT is_active
@@ -169,7 +172,15 @@ export const productsQueries = {
                     EXISTS (
                         SELECT 1 FROM product_variants pv
                         WHERE pv.product_id = p.id AND pv.is_active AND pv.stock <= pv.low_stock_threshold
-                    ) AS needs_restock
+                    ) AS needs_restock,
+                    EXISTS (
+                        SELECT 1 FROM product_variants pv
+                        WHERE pv.product_id = p.id AND pv.is_active AND pv.stock = 0
+                    ) AS has_sold_out,
+                    EXISTS (
+                        SELECT 1 FROM product_variants pv
+                        WHERE pv.product_id = p.id AND pv.is_active AND pv.stock > 0 AND pv.stock <= pv.low_stock_threshold
+                    ) AS has_low
                 FROM products p
                 WHERE (${filters.categoryId}::integer IS NULL OR p.category_id IN (SELECT id FROM descendants))
                   AND (${pattern}::text IS NULL OR p.name ILIKE ${pattern}::text OR p.sku ILIKE ${pattern}::text)
@@ -177,6 +188,8 @@ export const productsQueries = {
             SELECT
                 COUNT(*) AS all,
                 COUNT(*) FILTER (WHERE needs_restock) AS restock,
+                COUNT(*) FILTER (WHERE is_active AND has_sold_out) AS out,
+                COUNT(*) FILTER (WHERE is_active AND has_low) AS low,
                 COUNT(*) FILTER (WHERE on_sale) AS sale,
                 COUNT(*) FILTER (WHERE is_featured) AS featured,
                 COUNT(*) FILTER (WHERE NOT is_active) AS hidden
@@ -185,6 +198,8 @@ export const productsQueries = {
         return {
             all: Number(row?.all ?? 0),
             restock: Number(row?.restock ?? 0),
+            out: Number(row?.out ?? 0),
+            low: Number(row?.low ?? 0),
             sale: Number(row?.sale ?? 0),
             featured: Number(row?.featured ?? 0),
             hidden: Number(row?.hidden ?? 0),
