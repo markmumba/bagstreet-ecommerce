@@ -361,23 +361,24 @@
   input[type="checkbox"]:not(.select-box):not([role="switch"]) { width: 22px; height: 22px; flex-shrink: 0; }
   .select-box { width: 22px; height: 22px; border-radius: 9999px; }
 
-  /* White screen, softly tinted cards: wider screens are the other way round. */
+  /* White screen, softly tinted panels: wider screens are the other way round. */
   :root { --background: oklch(1 0 0); --card: var(--color-bg-canvas); }
   .select-box:not(:checked) { background: var(--background); }
 
-  /* A list where every item is a card of its own. */
-  .phone-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
-  .phone-cards > * {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    background: var(--card);
+  /*
+   * A list lies straight on the screen. Rows reach both edges, so a pressed one lights up across the
+   * whole width, while the lines between them line up with the text. Sits in a page padded by 1rem.
+   */
+  .phone-list { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: -1rem; }
+  .phone-list > * { position: relative; }
+  .phone-list > * + *::before {
+    content: '';
+    position: absolute;
+    inset: 0 1rem auto;
+    border-top: 1px solid var(--border);
   }
-  .phone-cards > [data-selected] {
-    border-color: var(--primary);
-    background: color-mix(in oklab, var(--primary) 6%, var(--background));
-  }
-  /* A panel on wider screens; on phones only the cards inside it show. */
+  .phone-list > [data-selected] { background: color-mix(in oklab, var(--primary) 6%, var(--background)); }
+  /* A panel on wider screens; on phones only the list inside it shows. */
   .phone-plain { border: 0; border-radius: 0; background: none; }
 
   /* The screen itself: a header per page, and the bottom bar. */
@@ -627,8 +628,6 @@
       color var(--motion-menu) ease-out, opacity var(--motion-menu) ease-out;
   }
   :is(a, button):not(.ui-press):active { transition-duration: 0s; }
-  .phone-cards > * { transition: transform var(--motion-menu) var(--motion-ease-out); }
-  .phone-cards > :has(> button:active) { transform: scale(0.985); transition-duration: var(--motion-press); }
 
   /* The bottom bar stays where it is while the screen above it changes. */
   .phone-tabs { view-transition-name: phone-tabs; }

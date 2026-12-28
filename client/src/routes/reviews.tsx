@@ -75,7 +75,7 @@ function ReviewsPage() {
             ))}
           </div>
 
-          <div className="phone-cards md:divide-y">
+          <div className="phone-list md:divide-y">
             {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading reviews…</p>}
             {isError && (
               <div className="flex flex-col items-start gap-3 p-4">

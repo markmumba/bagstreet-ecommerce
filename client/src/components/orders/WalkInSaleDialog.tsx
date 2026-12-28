@@ -241,14 +241,14 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                   {catalog.map((item) => {
                     const inSale = cart.find((entry) => entry.variant_id === item.variant_id)?.quantity ?? 0;
                     return (
-                      <li key={item.variant_id} data-selected={inSale > 0 || undefined} className="flex items-center gap-3 py-3 pl-4 pr-2">
-                        <div className="size-12 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border">
+                      <li key={item.variant_id} data-selected={inSale > 0 || undefined} className="flex items-center gap-3.5 px-4 py-4">
+                        <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border">
                           {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15px] font-medium">{item.product_name}</p>
-                          <p className="truncate text-[13px] text-muted-foreground">{variantLabel(item)} · {item.stock} in stock</p>
-                          <p className="text-[13px] font-medium tabular-nums">{formatMoney(item.unit_price)}{item.is_on_sale && <span className="font-normal text-[var(--color-warning-text)]"> · sale</span>}</p>
+                          <p className="line-clamp-2 text-[17px] font-medium leading-snug">{item.product_name}</p>
+                          <p className="truncate text-sm text-muted-foreground">{variantLabel(item)} · {item.stock} in stock</p>
+                          <p className="text-sm font-medium tabular-nums">{formatMoney(item.unit_price)}{item.is_on_sale && <span className="font-normal text-[var(--color-warning-text)]"> · sale</span>}</p>
                         </div>
                         <div className="flex shrink-0 items-center">
                           {inSale > 0 && (

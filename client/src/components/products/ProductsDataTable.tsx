@@ -92,7 +92,7 @@ export function ProductsDataTable({
             <PhoneRow
               key={product.id}
               title={product.name}
-              image={<ProductPhoto product={product} size="lg" />}
+              image={<ProductPhoto product={product} size="xl" />}
               selected={selecting && selectedIds.has(product.id)}
               leading={selecting && (
                 <label className="flex w-12 items-center justify-center">
@@ -106,8 +106,9 @@ export function ProductsDataTable({
               <PhoneRowMeta className="tabular-nums">
                 <span className="font-medium text-foreground">{formatMoney(product.sale_price ?? product.price)}</span>
                 {product.sale_price != null && <span className="line-through">{formatMoney(product.price)}</span>}
+                {fitsOneLine(product) && <>·<PhoneStock product={product} /></>}
               </PhoneRowMeta>
-              <PhoneRowMeta><PhoneStock product={product} /></PhoneRowMeta>
+              {!fitsOneLine(product) && <PhoneRowMeta><PhoneStock product={product} /></PhoneRowMeta>}
               {(product.is_featured || product.sale_price != null || !product.is_active) && (
                 <span className="mt-1 flex gap-1.5"><ProductLabels product={product} /></span>
               )}
@@ -268,15 +269,22 @@ function ProductIdentity({ product, onOpen, size = 'md' }: { product: Product; o
   );
 }
 
-function ProductPhoto({ product, size }: { product: Product; size: 'md' | 'lg' }) {
+const PHOTO_SIZES = {
+  md: { px: 40, className: 'size-10 rounded-md' },
+  lg: { px: 56, className: 'size-14 rounded-md' },
+  xl: { px: 64, className: 'size-16 rounded-xl' },
+};
+
+function ProductPhoto({ product, size }: { product: Product; size: keyof typeof PHOTO_SIZES }) {
+  const { px, className } = PHOTO_SIZES[size];
   return (
-    <div className={cn('shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border', size === 'lg' ? 'h-14 w-14' : 'h-10 w-10')}>
+    <div className={cn('shrink-0 overflow-hidden bg-muted ring-1 ring-border', className)}>
       {product.image_url ? (
         <img
           src={product.image_url}
           alt=""
-          width={size === 'lg' ? 56 : 40}
-          height={size === 'lg' ? 56 : 40}
+          width={px}
+          height={px}
           loading="lazy"
           className={cn('h-full w-full object-cover', !product.is_active && 'opacity-50 grayscale')}
         />
@@ -343,6 +351,9 @@ function stockOf(product: Product) {
 const noteColor = (tone: string) => (tone === 'danger' ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-warning-text)]');
 
 /** Stock on a phone row: the row opens the product, so this is plain text. */
+/** A second price or a restocking note needs the stock on a line of its own. */
+const fitsOneLine = (product: Product) => product.sale_price == null && !stockOf(product).note;
+
 function PhoneStock({ product }: { product: Product }) {
   const { total, note } = stockOf(product);
   return (

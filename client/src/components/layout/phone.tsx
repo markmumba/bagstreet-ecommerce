@@ -76,13 +76,13 @@ export function PhoneTabs() {
   );
 }
 
-/** A list of PhoneRow cards. */
+/** A list of PhoneRows, with a line between them. */
 export function PhoneList({ label, children }: { label: string; children: ReactNode }) {
-  return <ul aria-label={label} className="phone-cards md:hidden">{children}</ul>;
+  return <ul aria-label={label} className="phone-list md:hidden">{children}</ul>;
 }
 
 /**
- * One card: tapping it opens the item, "⋯" lists everything else it can do.
+ * One row: tapping it opens the item, "⋯" lists everything else it can do.
  * `end` sits at the right edge, level with the title. It takes room from the title, so when names
  * are long put the value in a PhoneRowMeta instead.
  */
@@ -103,14 +103,14 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
       {image}
       <span className="block min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-snug">{title}</span>
-          {end && <span className="shrink-0 text-[15px] font-medium tabular-nums">{end}</span>}
+          <span className="line-clamp-2 min-w-0 text-[17px] font-medium leading-snug">{title}</span>
+          {end && <span className="shrink-0 text-[17px] font-medium tabular-nums">{end}</span>}
         </span>
         {children}
       </span>
     </>
   );
-  const bodyClass = cn('flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left', leading ? 'pl-1' : 'pl-4', menu ? 'pr-1' : 'pr-4');
+  const bodyClass = cn('flex min-h-[76px] min-w-0 flex-1 items-center gap-3.5 py-4 text-left', leading ? 'pl-1' : 'pl-4', menu ? 'pr-1' : 'pr-4');
   return (
     <li className="flex items-stretch" data-selected={selected || undefined}>
       {leading}
@@ -118,12 +118,12 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
         ? <button type="button" onClick={onOpen} className={cn(bodyClass, 'active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}>{body}</button>
         : <div className={bodyClass}>{body}</div>}
       {menu && (
-        <div className="flex items-center pr-2">
+        <div className="flex items-center pr-3">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full hover:bg-transparent" aria-label={`Actions for ${menuLabel ?? 'this row'}`}>
                 {/* Looks smaller than the 44px a finger needs. */}
-                <span className="flex size-9 items-center justify-center rounded-full bg-background"><MoreHorizontal className="size-5" /></span>
+                <span className="flex size-9 items-center justify-center rounded-full bg-background shadow-[0_2px_14px_rgb(0_0_0/0.1)]"><MoreHorizontal className="size-5" /></span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -139,16 +139,16 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
 
 /** Second line of a row. */
 export function PhoneRowMeta({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground', className)}>{children}</span>;
+  return <span className={cn('mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground', className)}>{children}</span>;
 }
 
 /** Placeholder rows while a list loads. */
 export function PhoneListLoading({ rows = 7 }: { rows?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="phone-cards md:hidden">
+    <div role="status" aria-label="Loading" className="phone-list md:hidden">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-20 items-center gap-3 px-4">
-          <div className="skeleton size-11 rounded-lg" />
+        <div key={i} className="flex h-24 items-center gap-3.5 px-4">
+          <div className="skeleton size-16 rounded-xl" />
           <div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/3" /></div>
         </div>
       ))}
