@@ -5,6 +5,7 @@ import { BadRequestError } from '@server/lib/errors';
 import { auditFromContext } from '@server/lib/audit';
 import { parseCsv } from '@server/lib/csv-import';
 import { roundMoney } from '@server/lib/pricing';
+import { shopDay } from '@server/lib/shop-day';
 import { reconciliationQueries } from './reconciliation.queries';
 import { classifyOrderForReconciliation } from './reconciliation';
 import { detectStatementColumns, normaliseStatementRows, reconcileStatementRows, statementColumnProblems } from './statement';
@@ -12,21 +13,22 @@ import { detectStatementColumns, normaliseStatementRows, reconcileStatementRows,
 const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** `YYYY-MM-DD` → start of that day (UTC). */
+/** `YYYY-MM-DD` → start of that day in the shop (Nairobi). */
 function parseDay(value: string | undefined, label: string): Date | null {
     if (!value) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new BadRequestError(`${label} must be a date like 2026-10-01`);
-    const date = new Date(`${value}T00:00:00Z`);
+    const date = new Date(`${value}T00:00:00+03:00`);
     if (Number.isNaN(date.getTime())) throw new BadRequestError(`${label} is not a valid date`);
     return date;
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
+const nairobiDay = (d: Date) => shopDay(0, d).date;
 
 export const reconciliationHandlers = {
     /** Internal check: orders, Paystack transactions and the ledger, for a date range (default last 30 days). */
     report: async (c: AppContext) => {
-        const today = parseDay(day(new Date()), 'today')!;
+        const today = parseDay(shopDay().date, 'today')!;
         const from = parseDay(c.req.query('from'), 'from') ?? new Date(today.getTime() - 29 * DAY_MS);
         const toDay = parseDay(c.req.query('to'), 'to') ?? today;
         if (toDay < from) throw new BadRequestError('"to" must be on or after "from"');
@@ -39,8 +41,8 @@ export const reconciliationHandlers = {
         const net = roundMoney(totals.captured - totals.refunded - totals.reversed);
 
         const report: ReconciliationReport = {
-            from: day(from),
-            to: day(toDay),
+            from: nairobiDay(from),
+            to: nairobiDay(toDay),
             totals: { ...totals, net, net_after_fees: roundMoney(net - totals.fees) },
             issues: orders.flatMap(classifyOrderForReconciliation),
         };

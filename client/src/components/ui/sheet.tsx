@@ -75,7 +75,7 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "ui-sheet bg-background fixed z-50 flex flex-col gap-4 shadow-lg",
+          "ui-sheet bg-card fixed z-50 flex flex-col gap-4 shadow-lg",
           side === "right" &&
             "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
           side === "left" &&

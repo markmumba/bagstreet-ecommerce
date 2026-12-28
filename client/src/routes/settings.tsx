@@ -1,214 +1,180 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import { BellRing, Mail, Shield, Smartphone, UserRound } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useMutation } from '@tanstack/react-query';
+import { ChevronRight, Truck } from 'lucide-react';
+import { USER_ROLE } from 'shared';
+import { ProductPhoto } from '@/components/dashboard/ReportCards';
+import { ReportSection } from '@/components/dashboard/ReportSection';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { getInitials } from '@/components/layout/navigation';
 import { PhoneHeader } from '@/components/layout/phone';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { useAuth } from '@/context/AuthContext';
 import { PushControl } from '@/components/notifications/PushControl';
+import { HomepageDialog } from '@/components/settings/HomepageDialog';
+import { Button } from '@/components/ui/button';
+import { ErrorNotice, errorMessage } from '@/components/ui/notice';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/context/AuthContext';
+import { useFreeDeliveryThreshold } from '@/hooks/usePromotions';
 import { usePushKey } from '@/hooks/usePush';
-import { StorefrontHeroCard } from '@/components/settings/StorefrontHeroCard';
-import { useOrderHandoverSettings, useUpdateOrderHandoverSettings } from '@/hooks/useSettings';
+import { useOrderHandoverSettings, useStorefrontHeroSettings, useUpdateOrderHandoverSettings } from '@/hooks/useSettings';
 import { useUsers } from '@/hooks/useUsers';
-import { USER_ROLE, type UserResponse } from 'shared';
-import { ErrorNotice, SuccessNotice, errorMessage } from '@/components/ui/notice';
+import { formatMoney } from '@/lib/format';
+import { toast } from '@/lib/toast';
+import { apiClient } from '@/services/api';
 
 export const Route = createFileRoute('/settings')({
   component: SettingsPage,
 });
 
+/** Admins only. Switches save as they are flipped; anything longer opens on its own page. */
 function SettingsPage() {
-  const { user } = useAuth();
-  const [handoverEnabled, setHandoverEnabled] = useState(false);
-  const [managerId, setManagerId] = useState('');
-  const [saved, setSaved] = useState(false);
-
-  const { data: handoverRes, isLoading: handoverLoading } = useOrderHandoverSettings();
-  const { data: managersRes, isLoading: managersLoading } = useUsers({
-    page: 1,
-    limit: 100,
-    role: USER_ROLE.MANAGER,
-    status: 'true',
-  });
-  const updateHandover = useUpdateOrderHandoverSettings();
   const { data: pushKey } = usePushKey();
-
-  const handover = handoverRes;
-  const managers: UserResponse[] = managersRes?.items ?? [];
-  const canSaveHandover = !handoverEnabled || Boolean(managerId);
-
-  useEffect(() => {
-    if (!handover) return;
-    setHandoverEnabled(handover.enabled);
-    setManagerId(handover.manager_id ?? '');
-  }, [handover]);
-
-  const handleSaveHandover = async () => {
-    setSaved(false);
-    try {
-      await updateHandover.mutateAsync({
-        enabled: handoverEnabled,
-        manager_id: handoverEnabled ? managerId : null,
-      });
-      setSaved(true);
-      window.setTimeout(() => setSaved(false), 2200);
-    } catch {
-      // Shown below from updateHandover.error.
-    }
-  };
-
   return (
     <DashboardLayout>
       <PhoneHeader title="Settings" />
-      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
-        <div className="max-md:hidden">
-          <h1 className="text-2xl font-semibold leading-tight">Settings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage account and shop operations</p>
-        </div>
-
-        <Card className="max-w-2xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <BellRing className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} />
-              Order handover
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-muted/30 p-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">Alert a manager for order fulfillment</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  When enabled, order alerts go to admins and the selected manager.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={handoverEnabled}
-                aria-label="Toggle order handover alerts"
-                onClick={() => setHandoverEnabled((enabled) => !enabled)}
-                disabled={handoverLoading || updateHandover.isPending}
-                className={`relative max-md:before:absolute max-md:before:-inset-2.5 max-md:before:content-[''] h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 ${
-                  handoverEnabled ? 'border-primary bg-primary' : 'border-border bg-muted'
-                }`}
-              >
-                <span
-                  className={`ui-toggle-thumb absolute left-1 top-1 h-5 w-5 rounded-full bg-background shadow-sm ${
-                    handoverEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="handover-manager">
-                  Duty manager
-                </label>
-                <Select
-                  value={managerId}
-                  onValueChange={setManagerId}
-                  disabled={managersLoading || updateHandover.isPending}
-                >
-                  <SelectTrigger id="handover-manager">
-                    <SelectValue placeholder={managersLoading ? 'Loading managers…' : 'Select manager'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {managers.map((manager) => (
-                      <SelectItem key={manager.id} value={manager.id}>
-                        {manager.full_name} ({manager.email})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Managers can still view orders when this is off, but they will not be actively alerted.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handleSaveHandover}
-                disabled={!canSaveHandover || handoverLoading || updateHandover.isPending}
-              >
-                {updateHandover.isPending ? 'Saving…' : 'Save'}
-              </Button>
-            </div>
-
-            {!canSaveHandover && (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                Select a manager before enabling handover.
-              </p>
-            )}
-            {updateHandover.error && (
-              <ErrorNotice>{errorMessage(updateHandover.error, 'The order handover could not be saved. Try again.')}</ErrorNotice>
-            )}
-            {saved && <SuccessNotice>Order handover updated.</SuccessNotice>}
-          </CardContent>
-        </Card>
-
-        {pushKey && (
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Smartphone className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} />
-                Phone alerts
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <PushControl />
-            </CardContent>
-          </Card>
-        )}
-
-        {user?.role === USER_ROLE.ADMIN && <StorefrontHeroCard />}
-
-        <Card className="max-w-2xl">
-          <CardHeader>
-            <CardTitle className="text-lg">Account</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {(user?.full_name || user?.email || 'User').slice(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{user?.full_name}</p>
-                <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 max-md:hidden sm:grid-cols-3">
-              <div className="rounded-xl border border-border p-4">
-                <UserRound className="mb-3 h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
-                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Name</p>
-                <p className="mt-1 truncate text-sm font-medium">{user?.full_name}</p>
-              </div>
-              <div className="rounded-xl border border-border p-4">
-                <Mail className="mb-3 h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
-                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Email</p>
-                <p className="mt-1 truncate text-sm font-medium">{user?.email}</p>
-              </div>
-              <div className="rounded-xl border border-border p-4">
-                <Shield className="mb-3 h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
-                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Role</p>
-                <div className="mt-1">
-                  <Badge variant="neutral">{user?.role?.toLowerCase()}</Badge>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="flex max-w-2xl flex-col p-4 sm:p-6 md:gap-4">
+        <h1 className="mb-2 text-2xl font-semibold leading-tight max-md:hidden">Settings</h1>
+        <ReportSection title="Alerts">
+          <Rows>
+            {pushKey && <li className="py-4"><PushControl /></li>}
+            <ManagerAlerts />
+          </Rows>
+        </ReportSection>
+        <ReportSection title="Shop">
+          <Rows>
+            <Homepage />
+            <FreeDelivery />
+          </Rows>
+        </ReportSection>
+        <ReportSection title="Your account">
+          <Account />
+        </ReportSection>
       </div>
     </DashboardLayout>
+  );
+}
+
+const Rows = ({ children }: { children: ReactNode }) => <ul className="-my-4 divide-y">{children}</ul>;
+
+const linkRow = 'nav-link flex min-h-16 w-full items-center gap-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
+
+function RowText({ title, detail }: { title: string; detail: string }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-medium">{title}</span>
+      <span className="block truncate text-sm text-muted-foreground">{detail}</span>
+    </span>
+  );
+}
+
+/** The duty manager gets order and stock alerts along with the admins. */
+function ManagerAlerts() {
+  const id = useId();
+  const { data: handover, error } = useOrderHandoverSettings();
+  const { data: managersPage } = useUsers({ page: 1, limit: 100, role: USER_ROLE.MANAGER, status: 'true' });
+  const update = useUpdateOrderHandoverSettings();
+  // Switched on, but which manager is still to be chosen: nothing is saved yet.
+  const [choosing, setChoosing] = useState(false);
+
+  const managers = managersPage?.items;
+  const shown = update.isPending ? update.variables : handover;
+  const on = choosing || Boolean(shown?.enabled);
+
+  const save = (managerId: string | null) => {
+    update.mutate({ enabled: managerId !== null, manager_id: managerId }, {
+      onSuccess: () => {
+        setChoosing(false);
+        const manager = managers?.find((item) => item.id === managerId);
+        toast.success(manager ? `${manager.full_name} now gets order and stock alerts.` : 'Only admins get alerts now.');
+      },
+    });
+  };
+  const flip = (next: boolean) => {
+    update.reset();
+    if (!next) {
+      setChoosing(false);
+      if (handover?.enabled) save(null);
+    } else if (managers?.length === 1) save(managers[0].id);
+    else setChoosing(true);
+  };
+
+  return (
+    <li className="space-y-3 py-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p id={`${id}-label`} className="text-[15px] font-medium">Alert a manager too</p>
+          <p id={`${id}-detail`} className="mt-0.5 text-sm text-muted-foreground">They get order and stock alerts along with the admins. Payment problems only go to admins.</p>
+        </div>
+        <Switch on={on} onChange={flip} labelledBy={`${id}-label`} describedBy={`${id}-detail`} disabled={!handover || !managers || update.isPending} />
+      </div>
+      {on && managers && (managers.length === 0 ? (
+        <p className="text-sm">There are no managers yet. <Link to="/users" className="font-medium text-primary underline underline-offset-4">Add one in Users</Link></p>
+      ) : (
+        <Select value={shown?.manager_id ?? ''} onValueChange={save} disabled={update.isPending}>
+          <SelectTrigger aria-label="Manager who gets the alerts" className="w-full"><SelectValue placeholder="Choose a manager" /></SelectTrigger>
+          <SelectContent>
+            {managers.map((manager) => <SelectItem key={manager.id} value={manager.id}>{manager.full_name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ))}
+      {update.error
+        ? <ErrorNotice>{errorMessage(update.error, 'That could not be saved. Check your connection and try again.')}</ErrorNotice>
+        : error && !handover && <ErrorNotice>{errorMessage(error, 'This setting couldn’t be loaded. Check your connection and refresh the page.')}</ErrorNotice>}
+    </li>
+  );
+}
+
+function Homepage() {
+  const { data: hero, error } = useStorefrontHeroSettings();
+  const [editing, setEditing] = useState(false);
+  return (
+    <li>
+      <button type="button" className={linkRow} disabled={!hero} onClick={() => setEditing(true)}>
+        <ProductPhoto url={hero?.image_url ?? undefined} />
+        <RowText title="Homepage" detail={hero ? hero.title.replace(/\s*\n\s*/g, ' ') || 'Photo and headline' : error ? 'Couldn’t be loaded' : 'Loading…'} />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+      {editing && hero && <HomepageDialog hero={hero} onClose={() => setEditing(false)} />}
+    </li>
+  );
+}
+
+function FreeDelivery() {
+  const { data } = useFreeDeliveryThreshold();
+  return (
+    <li>
+      <Link to="/promotions" className={linkRow}>
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Truck className="size-5" strokeWidth={1.6} aria-hidden="true" /></span>
+        <RowText title="Free delivery" detail={!data ? 'Set in Promotions' : data.threshold > 0 ? `On orders from ${formatMoney(data.threshold, { whole: true })}` : 'Off'} />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+function Account() {
+  const { user } = useAuth();
+  const email = user?.email ?? '';
+  const sendLink = useMutation({ mutationFn: () => apiClient.post('/api/auth/forgot-password', { email }) });
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3.5">
+        <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">{getInitials(user?.full_name, email)}</span>
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-medium">{user?.full_name}</p>
+          <p className="truncate text-sm text-muted-foreground">{email}</p>
+          <p className="text-sm text-muted-foreground">{user?.role === USER_ROLE.MANAGER ? 'Manager' : 'Admin'}</p>
+        </div>
+      </div>
+      {sendLink.isSuccess ? (
+        <p role="status" className="text-sm text-muted-foreground">Check {email} for a link to choose a new password. It works for one hour.</p>
+      ) : (
+        <Button variant="outline" needsInternet disabled={!email || sendLink.isPending} onClick={() => sendLink.mutate()}>
+          {sendLink.isPending ? 'Sending…' : 'Change password by email'}
+        </Button>
+      )}
+      {sendLink.error && <ErrorNotice>{errorMessage(sendLink.error, 'The email could not be sent. Check your connection and try again.')}</ErrorNotice>}
+    </div>
   );
 }

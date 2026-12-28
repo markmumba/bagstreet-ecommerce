@@ -165,7 +165,7 @@ function ReviewCard({ review, onReject }: { review: AdminReviewResponse; onRejec
       )}
 
       {review.reply_body && !replying && (
-        <div className="rounded-lg border-l-2 border-primary/40 bg-muted/40 px-3 py-2 text-sm">
+        <div className="rounded-lg border-l-2 border-primary/40 px-3 py-2 text-sm">
           <p className="text-xs font-medium text-muted-foreground">
             Reply from Bagstreet{review.replied_at && <> · {formatDateTime(review.replied_at)}</>}
           </p>

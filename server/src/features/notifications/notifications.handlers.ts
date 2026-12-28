@@ -28,7 +28,7 @@ function toNotifResponse(n: NotificationRow) {
         type: n.type,
         title: n.title,
         body: n.body,
-        data: normalizeNotificationData(n.data),
+        data: n.product_id ? { ...normalizeNotificationData(n.data), product_id: String(n.product_id) } : normalizeNotificationData(n.data),
         is_read: n.is_read,
         created_at: n.created_at,
     };
@@ -103,12 +103,20 @@ export const notificationsHandlers = {
         const page = Math.max(1, parseInt(c.req.query('page') ?? '1', 10));
         const limit = Math.min(50, Math.max(1, parseInt(c.req.query('limit') ?? '20', 10)));
 
+        const before = parseInt(c.req.query('before') ?? '', 10) || null;
+        const unreadOnly = c.req.query('unread') === 'true';
+
         const [notifications, total] = await Promise.all([
-            notificationsQueries.findByRecipient(userId, page, limit),
-            notificationsQueries.countByRecipient(userId),
+            notificationsQueries.findByRecipient(userId, { limit, offset: before ? 0 : (page - 1) * limit, before, unreadOnly }),
+            notificationsQueries.countByRecipient(userId, unreadOnly),
         ]);
 
         return paginated(c, notifications.map(toNotifResponse), page, limit, total);
+    },
+
+    unreadCount: async (c: AppContext) => {
+        const user = getRequiredUser(c);
+        return success(c, { unread: await notificationsQueries.countUnread(Number(user.sub)) });
     },
 
     markRead: async (c: AppContext) => {

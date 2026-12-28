@@ -368,7 +368,7 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
 
         {/* Stock history panel */}
         {historyVariant && !isMobile && (
-          <div className="mb-6 border rounded p-4 bg-muted/30">
+          <div className="mb-6 rounded-xl border p-4">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-sm font-semibold">
                 Stock history — {variantLabel(historyVariant)}
@@ -381,7 +381,7 @@ export function VariantsSheet({ open, onOpenChange, product }: VariantsSheetProp
 
         {/* Adjust stock form */}
         {adjustingVariant && !isMobile && (
-          <div className="mb-6 border rounded p-4 bg-muted/30">
+          <div className="mb-6 rounded-xl border p-4">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-sm font-semibold">
                 Adjust stock — {variantLabel(adjustingVariant)}

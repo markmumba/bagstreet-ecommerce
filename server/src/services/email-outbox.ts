@@ -148,7 +148,7 @@ async function alertAdminsEmailFailed(row: OutboxRow, error: string) {
             audience: 'system',
             type: 'EMAIL_FAILED',
             title: `Email could not be sent to ${row.recipient}`,
-            body: `${row.job_type.replace(/_/g, ' ').toLowerCase()} — gave up after ${row.attempts} attempts. Last error: ${error.slice(0, 200)}`,
+            body: `Their “${row.job_type.replace(/_/g, ' ').toLowerCase()}” email failed ${row.attempts} times, so we stopped trying. Reason: ${error.slice(0, 200)}`,
             link: '/settings',
             data: { outbox_id: String(row.id) },
         });

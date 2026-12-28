@@ -436,7 +436,7 @@ function WideDashboard() {
             <RecommendationsCard />
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
-              <RevenueChart data={overview.revenue_trend} />
+              <RevenueChart overview={overview} />
               <OperationsBrief overview={overview} />
             </div>
 

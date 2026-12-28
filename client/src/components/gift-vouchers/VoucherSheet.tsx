@@ -93,7 +93,7 @@ export function VoucherSheet({ voucherId, isAdmin, onClose }: { voucherId: strin
               </div>
             )}
             {action === 'replace' && (
-              <div className="flex flex-col gap-2 rounded-xl border bg-muted/20 p-3">
+              <div className="flex flex-col gap-2 rounded-xl border p-3">
                 <p className="text-sm">For a lost or exposed code: the voucher keeps its balance and expiry, the old code stops working, and the new one is shown once.</p>
                 <ErrorNotice>{replaceError}</ErrorNotice>
                 <div className="flex justify-end gap-2">
@@ -184,7 +184,7 @@ function AdjustForm({ id, balance, onDone }: { id: string; balance: number; onDo
     }
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl border bg-muted/20 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl border p-3">
       <p id="adjust-voucher-hint" className="text-xs text-muted-foreground">Add (e.g. 500) or take off (e.g. -500). The reason goes in the history and the audit log.</p>
       <div className="grid grid-cols-2 items-end gap-2">
         <div className="flex flex-col gap-1.5">

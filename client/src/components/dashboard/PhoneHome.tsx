@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ChartNoAxesColumn, Check, ChevronRight, Package, Plus, RefreshCw, ShoppingBag, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChartNoAxesColumn, Check, ChevronRight, Package, Plus, RefreshCw } from 'lucide-react';
 import { ORDER_STATUS, ORDERS_TO_SEND } from 'shared';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PhoneHeader, PhoneHeaderButton } from '@/components/layout/phone';
+import { ProductPhoto } from '@/components/dashboard/ReportCards';
+import { Change } from '@/components/dashboard/ReportSection';
 import { WalkInSaleDialog } from '@/components/orders/WalkInSaleDialog';
 import { Button } from '@/components/ui/button';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
@@ -42,8 +44,8 @@ export function PhoneHome() {
             <Link to="/reports" className="nav-link flex min-h-16 items-center gap-3.5 rounded-2xl border px-4 active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
               <ChartNoAxesColumn className="size-5 text-primary" strokeWidth={1.8} aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-medium">Reports</span>
-                <span className="block text-sm text-muted-foreground">Sales chart, targets, suggestions</span>
+                <span className="block text-[15px] font-medium">Reports</span>
+                <span className="block text-sm text-muted-foreground">Sales, orders, top sellers, goals</span>
               </span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
             </Link>
@@ -66,18 +68,14 @@ export function PhoneHome() {
 function SalesCard({ overview: { summary, revenue_trend }, onSale }: { overview: DashboardOverview; onSale: () => void }) {
   const days = revenue_trend.slice(-7);
   const best = Math.max(...days.map((day) => day.revenue));
-  const change = summary.paid_revenue_prev_7d > 0
-    ? Math.round((summary.paid_revenue_7d / summary.paid_revenue_prev_7d - 1) * 100)
-    : 0;
-  const Trend = change > 0 ? TrendingUp : TrendingDown;
   return (
     <section aria-label="Sales" className="rounded-3xl bg-primary p-5 text-primary-foreground">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] text-primary-foreground/80">Sales today</h2>
+        <h2 className="text-[14px] text-primary-foreground/80">Sales today</h2>
         <Button needsInternet className="bg-background text-primary hover:bg-background" onClick={onSale}><Plus />Shop sale</Button>
       </div>
-      <p className="mt-1 text-[34px] font-semibold leading-tight tracking-tight tabular-nums">{money(summary.paid_revenue_today)}</p>
-      <p className="text-[15px] text-primary-foreground/80">
+      <p className="mt-1 text-[28px] font-semibold leading-tight tracking-tight tabular-nums">{money(summary.paid_revenue_today)}</p>
+      <p className="text-[14px] text-primary-foreground/80">
         {summary.paid_orders_today > 0 ? count(summary.paid_orders_today, 'paid order') : 'No sales yet today'}
       </p>
       {best > 0 && (
@@ -93,18 +91,11 @@ function SalesCard({ overview: { summary, revenue_trend }, onSale }: { overview:
           ))}
         </div>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 border-t border-primary-foreground/20 pt-3.5 text-[15px]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 border-t border-primary-foreground/20 pt-3.5 text-[14px]">
         <span className="text-primary-foreground/80">Last 7 days</span>
         <span className="flex items-center gap-2 font-medium tabular-nums">
           {money(summary.paid_revenue_7d)}
-          {/* After a week with next to no sales, the percentage says nothing. */}
-          {change !== 0 && change < 1000 && (
-            <span className="flex items-center gap-1 text-sm font-normal">
-              <Trend className="size-4" aria-hidden="true" />
-              <span className="sr-only">{change > 0 ? 'up' : 'down'}</span>{formatNumber(Math.abs(change))}%
-              <span className="sr-only">on the 7 days before</span>
-            </span>
-          )}
+          <span className="text-sm font-normal empty:hidden"><Change now={summary.paid_revenue_7d} before={summary.paid_revenue_prev_7d} label="on the 7 days before" /></span>
         </span>
       </div>
     </section>
@@ -144,7 +135,7 @@ function Section({ title, all, children }: { title: string; all?: ReactNode; chi
   );
 }
 
-const seeAll = 'nav-link flex min-h-11 items-center pl-4 text-[15px] font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring';
+const seeAll = 'nav-link flex min-h-11 items-center pl-4 text-[14px] font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring';
 const row = 'nav-link flex min-h-[72px] items-center gap-3.5 px-4 py-3 active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 /** The two lines of a row, with a value at its right edge. */
@@ -152,22 +143,11 @@ function RowText({ title, detail, end, endTone }: { title: string; detail: strin
   return (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] font-medium">{title}</span>
+        <span className="block truncate text-[15px] font-medium">{title}</span>
         <span className="block truncate text-sm text-muted-foreground">{detail}</span>
       </span>
-      <span className={cn('shrink-0 text-[15px] font-medium tabular-nums', endTone)}>{end}</span>
+      <span className={cn('shrink-0 text-[14px] font-medium tabular-nums', endTone)}>{end}</span>
     </>
-  );
-}
-
-function Photo({ url }: { url?: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
-      {url && !failed
-        ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
-        : <ShoppingBag className="size-5" strokeWidth={1.6} aria-hidden="true" />}
-    </span>
   );
 }
 
@@ -177,7 +157,7 @@ function SendNext({ orders }: { orders: DashboardOverview['send_next'] }) {
       <div className="flex items-center gap-3.5">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-bg)] text-[var(--color-success-text)]"><Check className="size-5" aria-hidden="true" /></span>
         <div>
-          <p className="text-[17px] font-medium">Nothing to send</p>
+          <p className="text-[15px] font-medium">Nothing to send</p>
           <p className="text-sm text-muted-foreground">New paid orders show up here.</p>
         </div>
       </div>
@@ -204,7 +184,7 @@ function Restock({ risks }: { risks: DashboardOverview['stock_risks'] }) {
       {risks.map((risk) => (
         <li key={risk.variant_id}>
           <Link to="/products" search={{ q: risk.product_name } as never} className={row}>
-            <Photo url={risk.image_url} />
+            <ProductPhoto url={risk.image_url} />
             <RowText title={risk.product_name} detail={[risk.size, risk.color].filter(Boolean).join(', ') || 'One size'}
               end={risk.stock > 0 ? `${formatNumber(risk.stock)} left` : 'None left'}
               endTone={risk.stock > 0 ? 'text-[var(--color-warning-text)]' : 'text-[var(--color-danger-text)]'} />
@@ -222,7 +202,7 @@ function TopSellers({ products }: { products: DashboardOverview['top_products'] 
       {products.map((product) => (
         <li key={product.product_id}>
           <Link to="/products" search={{ q: product.product_name } as never} className={row}>
-            <Photo url={product.image_url} />
+            <ProductPhoto url={product.image_url} />
             <RowText title={product.product_name} detail={`${formatNumber(product.units_sold)} sold in 30 days`} end={money(product.revenue)} />
           </Link>
         </li>

@@ -56,6 +56,7 @@ interface LockedVariant {
     low_stock_threshold: number;
     size: string | null;
     color: string | null;
+    product_id: number;
     product_name: string;
 }
 
@@ -72,7 +73,7 @@ function merge(changes: { variantId: number; delta: number }[]) {
 async function lockVariants(tx: Executor, ids: number[]): Promise<Map<number, LockedVariant>> {
     if (ids.length === 0) return new Map();
     const rows = await tx<LockedVariant[]>`
-        SELECT pv.id, pv.stock, pv.low_stock_threshold, pv.size, pv.color, p.name AS product_name
+        SELECT pv.id, pv.stock, pv.low_stock_threshold, pv.size, pv.color, pv.product_id, p.name AS product_name
         FROM product_variants pv
         JOIN products p ON p.id = pv.product_id
         WHERE pv.id IN ${tx(ids)}
@@ -126,9 +127,9 @@ async function alertLowStock(tx: Executor, crossings: { variant: LockedVariant; 
             audience: 'stock',
             type: level === 'out' ? 'OUT_OF_STOCK' : 'LOW_STOCK',
             title: `${level === 'out' ? 'Out of stock' : 'Low stock'}: ${variant.product_name}`,
-            body: `${label ? `(${label}) — ` : ''}${stock} unit${stock === 1 ? '' : 's'} remaining`,
+            body: `${label ? `${label}: ` : ''}${stock === 0 ? 'none' : stock} left`,
             link: '/products',
-            data: { variant_id: String(variant.id) },
+            data: { variant_id: String(variant.id), product_id: String(variant.product_id) },
             dedupeKey: `low-stock:${variant.id}:${day}:${level}`,
             email: (member) => ({
                 type: 'LOW_STOCK_ALERT',

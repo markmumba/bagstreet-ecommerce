@@ -107,7 +107,7 @@ export function CsvImportDialog({
           <ErrorNotice>{error}</ErrorNotice>
 
           {report && (
-            <div role="status" className="rounded-lg border border-border bg-muted/30 p-3">
+            <div role="status" className="rounded-lg border border-border p-3">
               <p className="sr-only">
                 Import finished: {report.created} created, {report.skipped} skipped, {report.failed} failed.
               </p>

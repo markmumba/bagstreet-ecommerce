@@ -5,15 +5,18 @@ export interface NotificationItem {
     type: string;
     title: string;
     body: string | null;
-    data: { link?: unknown; order_id?: string | number; variant_id?: string | number } | string | null;
+    data: { link?: unknown; order_id?: string | number; product_id?: string | number; day?: string } | string | null;
     is_read: boolean;
     created_at: string;
 }
 
 export const notificationsService = {
-    getAll: async (page = 1, limit = 20) => {
-        return apiClient.getPage<NotificationItem>('/api/notifications', { page, limit });
+    /** Newest first; `before` is the last one already shown. */
+    getAll: async ({ before, unreadOnly }: { before?: string; unreadOnly?: boolean } = {}) => {
+        return apiClient.getPage<NotificationItem>('/api/notifications', { limit: 20, before, unread: unreadOnly || undefined });
     },
+
+    getUnreadCount: async () => (await apiClient.get<{ unread: number }>('/api/notifications/unread-count')).unread,
 
     markRead: async (id: string) => {
         return apiClient.patch<{ id: string }>(`/api/notifications/${id}/read`);

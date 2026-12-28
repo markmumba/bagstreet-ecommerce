@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorNotice, SuccessNotice, errorMessage } from '@/components/ui/notice';
+import { Switch } from '@/components/ui/switch';
 import { useIsPushOn, usePushKey, useSendTestPush, useSetPush } from '@/hooks/usePush';
 import { pushSupport } from '@/lib/push';
 
@@ -37,33 +38,17 @@ function PushSwitch({ publicKey }: { publicKey: string }) {
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 text-sm">
-          <p id={labelId} className="font-medium">Alerts on this device</p>
-          <p className="mt-1 text-muted-foreground" aria-live="polite">
+          <p id={labelId} className="text-[15px] font-medium">Alerts on this device</p>
+          <p className="mt-0.5 text-muted-foreground" aria-live="polite">
             {setPush.isPending && setPush.variables
               ? 'Connecting this device. The first time can take up to a minute.'
               : 'New orders, payment problems and low stock, even when the admin is closed.'}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isOn}
-          aria-labelledby={labelId}
-          disabled={isLoading || setPush.isPending}
-          onClick={() => {
-            test.reset();
-            setPush.mutate(!isOn);
-          }}
-          className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 ${
-            isOn ? 'border-primary bg-primary' : 'border-border bg-muted'
-          }`}
-        >
-          <span
-            className={`ui-toggle-thumb absolute left-1 top-1 h-5 w-5 rounded-full bg-background shadow-sm ${
-              isOn ? 'translate-x-5' : 'translate-x-0'
-            }`}
-          />
-        </button>
+        <Switch on={isOn} labelledBy={labelId} disabled={isLoading || setPush.isPending} onChange={(next) => {
+          test.reset();
+          setPush.mutate(next);
+        }} />
       </div>
       {isOn && (
         <Button type="button" variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}>

@@ -259,7 +259,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                           {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-[17px] font-medium leading-snug">{item.product_name}</p>
+                          <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product_name}</p>
                           <p className="truncate text-sm text-muted-foreground">{variantLabel(item)} · {item.stock} in stock</p>
                           <p className="text-sm font-medium tabular-nums">{formatMoney(item.unit_price)}{item.is_on_sale && <span className="font-normal text-[var(--color-warning-text)]"> · sale</span>}</p>
                         </div>
@@ -414,7 +414,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
               <div className="space-y-2">
                 <Label htmlFor="walk-in-voucher">Gift voucher</Label>
                 {voucher ? (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
                     <span className="flex min-w-0 items-start gap-2">
                       <Gift className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
                       <span className="min-w-0">
@@ -446,7 +446,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
               </div>
 
               {voucher && (
-                <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
                   <span>Take at the counter</span>
                   <span className="font-semibold tabular-nums">{formatMoney(takeAtCounter)}</span>
                 </div>

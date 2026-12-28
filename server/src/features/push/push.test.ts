@@ -48,5 +48,10 @@ describe('what a lock screen shows', () => {
         expect(pushMessageFor({ ...alert, link: '/products', data: undefined }, 'full')!.link).toBe('/products');
     });
 
+    test('opens the product and the day an alert is about', () => {
+        expect(pushMessageFor({ ...alert, link: '/products', data: { product_id: '7' } }, 'full')!.link).toBe('/products?stock=%227%22');
+        expect(pushMessageFor({ ...alert, link: '/reconciliation', data: { day: '2026-12-28' } }, 'title')!.link).toBe('/reconciliation?from=2026-12-28&to=2026-12-28');
+    });
+
     test('minor alerts are not sent', () => expect(pushMessageFor(alert, 'none')).toBeNull());
 });

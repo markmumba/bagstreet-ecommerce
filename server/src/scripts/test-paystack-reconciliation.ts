@@ -183,7 +183,7 @@ try {
     check('exactly four issues stored', issues.length === 4, JSON.stringify(issues));
 
     check('summary counts the two recovered payments', first?.recovered_payments.length === 2, JSON.stringify(first?.recovered_payments));
-    check('one money alert sent for the day', alerts.length === 1 && alerts[0]!.audience === 'money' && alerts[0]!.title.includes('4 thing(s)'), alerts[0]?.title);
+    check('one money alert sent for the day', alerts.length === 1 && alerts[0]!.audience === 'money' && alerts[0]!.title.includes('4 things'), alerts[0]?.title);
 
     const [run] = await sql`SELECT status, attempts FROM paystack_reconciliation_runs WHERE day = ${DAY}`;
     check('run recorded as COMPLETED', run?.status === 'COMPLETED');

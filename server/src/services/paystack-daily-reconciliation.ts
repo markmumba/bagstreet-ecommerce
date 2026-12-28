@@ -98,8 +98,8 @@ async function alertGaveUp(deps: ReconciliationDeps, day: string, attempt: numbe
     await deps.alertStaff({
         audience: 'money',
         type: 'PAYSTACK_RECONCILIATION',
-        title: `Paystack reconciliation for ${day} could not finish`,
-        body: `Tried ${attempt} times. Last error: ${reason}. Rerun it with \`bun run reconcile:paystack --date ${day}\` once Paystack is reachable, or upload that day's statement on the Reconciliation page.`,
+        title: `Paystack check for ${dayLabel(day)} could not finish`,
+        body: `Paystack couldn’t be reached after ${attempt} tries. Upload that day’s statement on the Reconciliation page to check it yourself.`,
         link: '/reconciliation',
         data: { day },
         dedupeKey: `paystack-reconciliation-failed:${day}`,
@@ -197,10 +197,13 @@ async function recordIssues(day: string, issues: ProviderIssue[]): Promise<Provi
     return fresh;
 }
 
+/** "28 Dec" from 2026-12-28. */
+const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 function alertBody(summary: ReconciliationRunSummary, fresh: ProviderIssue[]): string {
     const lines: string[] = [];
     if (summary.recovered_payments.length > 0) {
-        lines.push(`Recorded ${summary.recovered_payments.length} payment(s) Paystack received that we had missed: `
+        lines.push(`Recorded ${summary.recovered_payments.length} payment${summary.recovered_payments.length === 1 ? '' : 's'} we had missed: `
             + summary.recovered_payments.map((p) => p.order_number ?? `order ${p.order_id}`).join(', ') + '.');
     }
     for (const issue of fresh.slice(0, 10)) {
@@ -295,8 +298,8 @@ export async function reconcilePaystackDay(day: string, opts: { force?: boolean;
                 audience: 'money',
                 type: 'PAYSTACK_RECONCILIATION',
                 title: fresh.length > 0
-                    ? `Paystack reconciliation for ${day}: ${fresh.length} thing(s) to check`
-                    : `Paystack reconciliation for ${day}: missed payments recorded`,
+                    ? `Paystack check for ${dayLabel(day)}: ${fresh.length} thing${fresh.length === 1 ? '' : 's'} to look at`
+                    : `Paystack check for ${dayLabel(day)}: missed payments recorded`,
                 body: alertBody(summary, fresh),
                 link: '/reconciliation',
                 data: { day },

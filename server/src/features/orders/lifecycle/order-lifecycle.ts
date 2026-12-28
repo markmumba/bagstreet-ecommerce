@@ -28,6 +28,7 @@ import {
 } from './transitions';
 import { orderConfirmationJob, orderExpiredJob, paymentFailedJob, staffAlert, staffOrderConfirmedEmail } from './order-messages';
 import { alertStaff } from '../../staff-alerts/staff-alerts';
+import { kes } from '../../../lib/money';
 import { orderVoucherMoney, voucherBalance, voucherReclaimable } from '../../gift-vouchers/voucher-balance';
 import { cancelGiftVoucherForOrder, giftVoucherSaleFacts, issueGiftVoucherForOrder, type VoucherSaleOrder } from '../../gift-vouchers/voucher-sales';
 
@@ -337,7 +338,7 @@ async function applyEffect(run: Run, effect: Effect): Promise<void> {
                 audience: 'orders',
                 type: 'NEW_ORDER',
                 title: `New order ${order.order_number ?? `#${orderId}`}`,
-                body: `Paid — KES ${run.captured.toFixed(2)}`,
+                body: `Paid, ${kes(run.captured)}`,
                 link: '/orders',
                 data: { order_id: String(orderId) },
                 dedupeKey: `admin-order-confirmed:${orderId}`,

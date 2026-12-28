@@ -203,7 +203,7 @@
   }
 
   .kpi-value {
-    font-size: 30px;
+    font-size: 26px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
@@ -363,8 +363,20 @@
   input[type="checkbox"]:not(.select-box):not([role="switch"]) { width: 22px; height: 22px; flex-shrink: 0; }
   .select-box { width: 22px; height: 22px; border-radius: 9999px; }
 
-  /* White screen, softly tinted panels: wider screens are the other way round. */
-  :root { --background: oklch(1 0 0); --card: var(--color-bg-canvas); }
+  /*
+   * Text sizes on phones, a step under the wider screens: 18 page title, 17 section title, 15 the
+   * first line of a row, 14 other text, 13 details. Fields stay at 16 (iOS zooms into smaller ones).
+   */
+  :root {
+    --text-sm: 0.8125rem;
+    --text-lg: 1rem;
+    --text-xl: 1.0625rem;
+    --text-2xl: 1.25rem;
+    --text-3xl: 1.625rem;
+  }
+
+  /* Everything is white; a line or space sets things apart. (Wider screens: white cards on a tinted page.) */
+  :root { --background: oklch(1 0 0); }
   .select-box:not(:checked) { background: var(--background); }
 
   /*
@@ -382,6 +394,10 @@
   .phone-list > [data-selected] { background: color-mix(in oklab, var(--primary) 6%, var(--background)); }
   /* A panel on wider screens; on phones only the list inside it shows. */
   .phone-plain { border: 0; border-radius: 0; background: none; }
+  /* Reports: one after the other on the white screen, a line between them. */
+  .report-section { gap: 1rem; padding-block: 1.75rem; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .report-section:first-of-type { padding-top: 0.5rem; border-top: 0; }
+  .report-section > * { padding-inline: 0; }
 
   /* The screen itself: a header per page, and the bottom bar. */
   .phone-screen { padding: 0 env(safe-area-inset-right, 0px) calc(56px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }
@@ -505,7 +521,7 @@
   }
   .phone-page > * > :is([data-slot="dialog-title"], [data-slot="sheet-title"]) {
     overflow: hidden;
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.3;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -606,7 +622,7 @@
   :is(.phone-page, .phone-sheet) :is([data-slot="dialog-footer"], .phone-footer) > [data-slot="button"] {
     flex: 1;
     min-height: 48px;
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 
   /* Row menus and dropdown lists open as a sheet of choices instead of beside their button. */
@@ -646,7 +662,7 @@
   .phone-choices :is([role="menuitem"], [role="option"]) {
     min-height: 48px;
     padding-block: 0.5rem;
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
   .phone-choices [role="menuitem"] { gap: 0.875rem; padding-inline: 1rem; }
   .phone-choices [role="menuitem"] svg { width: 1.25rem; height: 1.25rem; }

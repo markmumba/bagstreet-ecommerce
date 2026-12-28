@@ -9,6 +9,7 @@ const notificationsRoutes = new Hono<AppEnv>();
 notificationsRoutes.get('/stream', notificationsHandlers.stream);
 
 notificationsRoutes.get('/', requireAuth, notificationsHandlers.list);
+notificationsRoutes.get('/unread-count', requireAuth, notificationsHandlers.unreadCount);
 notificationsRoutes.patch('/read-all', requireAuth, notificationsHandlers.markAllRead);
 notificationsRoutes.patch('/:id/read', requireAuth, notificationsHandlers.markRead);
 

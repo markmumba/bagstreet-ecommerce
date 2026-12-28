@@ -213,7 +213,7 @@ function RefundForm({ orderId, cashRefundable, voucherRefundable, onDone }: {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border p-3">
       <p className="text-xs text-muted-foreground">
         {toVoucher
           ? <>The amount goes straight back onto the customer's gift voucher. Up to {kes(refundable)} can go back.</>
