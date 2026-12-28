@@ -339,6 +339,7 @@
 
 /* Wider screens with a notch or home bar (a phone on its side); the insets are 0 everywhere else. */
 @media (min-width: 768px) {
+  .auth-title { font-size: 1.25rem; line-height: 1.4; }
   .phone-screen {
     padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -398,6 +399,12 @@
   .report-section { gap: 1rem; padding-block: 1.75rem; border-width: 1px 0 0; border-radius: 0; background: none; }
   .report-section:first-of-type { padding-top: 0.5rem; border-top: 0; }
   .report-section > * { padding-inline: 0; }
+
+  /* Signing in: a white screen with large fields, starting at the top so the keyboard never covers them. */
+  .auth-page { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .auth-page :is([data-slot="input"], [data-slot="button"]) { height: 52px; border-radius: 0.875rem; }
+  .auth-page [data-slot="button"] { border-radius: 9999px; font-size: 1rem; }
+  .auth-title { font-size: 1.75rem; line-height: 1.2; }
 
   /* The screen itself: a header per page, and the bottom bar. */
   .phone-screen { padding: 0 env(safe-area-inset-right, 0px) calc(56px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }

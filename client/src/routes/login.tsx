@@ -3,17 +3,15 @@ import { useState, useEffect } from 'react';
 import { z } from 'zod';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { isPhone } from '@/hooks/use-mobile';
+import { AuthNotice, AuthPage, EmailField, PasswordField } from '@/components/auth/AuthPage';
 import { ErrorNotice } from '@/components/ui/notice';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ShoppingBag } from 'lucide-react';
 import { USER_ROLE } from 'shared';
 
 export const Route = createFileRoute('/login')({
   validateSearch: z.object({
-    activated: z.string().optional(),
-    reset: z.string().optional(),
+    activated: z.coerce.string().optional(),
+    reset: z.coerce.string().optional(),
   }),
   component: LoginPage,
 });
@@ -57,78 +55,16 @@ function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm">
-        {/* Brand */}
-        <div className="mb-8 flex flex-col items-center gap-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <ShoppingBag className="h-6 w-6" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Bagstreet</h1>
-          <p className="text-sm text-muted-foreground">Admin dashboard</p>
-        </div>
-
-        {activated && (
-          <div className="mb-4 rounded-xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] px-4 py-3 text-sm text-[var(--color-success-text)]">
-            Account activated — please sign in.
-          </div>
-        )}
-        {reset && (
-          <div className="mb-4 rounded-xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] px-4 py-3 text-sm text-[var(--color-success-text)]">
-            Password reset — please sign in with your new password.
-          </div>
-        )}
-
-        <Card>
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-xl">Sign in</CardTitle>
-            <CardDescription>Enter your credentials to access the dashboard</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  spellCheck={false}
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <Link to="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground">
-                  Forgot password?
-                </Link>
-              </div>
-
-              <ErrorNotice>{error}</ErrorNotice>
-
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <AuthPage title="Sign in" detail="Use the email and password for your staff account.">
+      {activated && <AuthNotice>Your account is ready. Sign in to start.</AuthNotice>}
+      {reset && <AuthNotice>Your password is changed. Sign in with the new one.</AuthNotice>}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <EmailField value={email} onChange={(e) => setEmail(e.target.value)} enterKeyHint="next" autoFocus={!isPhone()} />
+        <PasswordField id="password" label="Password" autoComplete="current-password" enterKeyHint="go" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <ErrorNotice>{error}</ErrorNotice>
+        <Button type="submit" className="mt-1 w-full" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</Button>
+        <Link to="/forgot-password" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary md:min-h-0">Forgot password?</Link>
+      </form>
+    </AuthPage>
   );
 }
