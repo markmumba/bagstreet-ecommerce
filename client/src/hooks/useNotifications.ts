@@ -1,18 +1,33 @@
 import { useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsService } from '@/services/notifications.service';
 import { apiClient } from '@/services/api';
 import { onBackOnline } from '@/lib/connection';
 
 export const notificationKeys = {
     all: ['notifications'] as const,
-    list: () => [...notificationKeys.all, 'list'] as const,
+    list: (unreadOnly: boolean) => [...notificationKeys.all, 'list', unreadOnly] as const,
+    unread: () => [...notificationKeys.all, 'unread'] as const,
 };
 
-export function useNotifications(page = 1, limit = 20) {
+export function useNotifications(unreadOnly = false) {
+    return useInfiniteQuery({
+        queryKey: notificationKeys.list(unreadOnly),
+        queryFn: ({ pageParam }) => notificationsService.getAll({ before: pageParam, unreadOnly }),
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (last, pages) => {
+            const shown = pages.reduce((sum, page) => sum + page.items.length, 0);
+            return last.items.length === last.limit && shown < last.total ? last.items.at(-1)?.id : undefined;
+        },
+        staleTime: 0,
+    });
+}
+
+/** The number on the bell: all of them, not only the ones loaded. */
+export function useUnreadCount() {
     return useQuery({
-        queryKey: notificationKeys.list(),
-        queryFn: async () => (await notificationsService.getAll(page, limit)).items,
+        queryKey: notificationKeys.unread(),
+        queryFn: () => notificationsService.getUnreadCount(),
         staleTime: 0,
     });
 }

@@ -1,6 +1,7 @@
 import { alertStaff } from '../staff-alerts/staff-alerts';
 import { PAYSTACK, sendPaystackPrompt } from './paystack-payments';
 import { mpesaPhone } from './prompt-phone';
+import { kes } from '../../lib/money';
 import { log } from '../../lib/log';
 
 export interface StartedPayment {
@@ -27,19 +28,20 @@ export async function startOnlinePayment(
         return { provider: PAYSTACK, reference: tx.provider_reference };
     } catch (err) {
         log.error('paystack: M-Pesa prompt failed', { err, order_id: order.id });
-        await notifyPaymentInitFailed(order, amount, err);
+        await notifyPaymentInitFailed(order, amount);
         return { provider: PAYSTACK, reference: null };
     }
 }
 
 /** Tells staff when an order was created but Paystack couldn't start the payment (e.g. it is down). */
-async function notifyPaymentInitFailed(order: { id: number; order_number?: string | null }, amount: number, err: unknown) {
+async function notifyPaymentInitFailed(order: { id: number; order_number?: string | null }, amount: number) {
     try {
         await alertStaff({
             audience: 'money',
             type: 'PAYMENT_INIT_FAILED',
             title: `Payment could not start for ${order.order_number ?? `#${order.id}`}`,
-            body: `KES ${amount.toFixed(2)} — Paystack error: ${err instanceof Error ? err.message : 'unknown'}. The customer can retry from checkout.`,
+            // Paystack's own error is in the server log; it means nothing to staff.
+            body: `Paystack didn’t send the M-Pesa request for ${kes(amount)}. The customer can try again from checkout.`,
             link: '/orders',
             data: { order_id: String(order.id) },
             dedupeKey: `staff-alert:PAYMENT_INIT_FAILED:${order.id}`,

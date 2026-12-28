@@ -17,11 +17,19 @@ export function pushMessageFor(
     policy: PushPolicy,
 ): PushMessage | null {
     if (policy === 'none') return null;
-    const orderId = alert.link === '/orders' ? alert.data?.order_id : undefined;
     return {
         title: alert.title,
         body: policy === 'full' ? alert.body : 'Open the admin for details.',
-        // The router reads search values as JSON, so a text id needs its quotes.
-        link: orderId ? `/orders?order_id=${encodeURIComponent(JSON.stringify(orderId))}` : alert.link,
+        link: alertPath(alert),
     };
+}
+
+/** The admin page for an alert, opened at what it is about: the order, the product's stock, the day. */
+export function alertPath({ link, data }: { link: string; data?: Record<string, string> }): string {
+    // The router reads search values as JSON, so a text id needs its quotes.
+    const text = (value: string) => encodeURIComponent(JSON.stringify(value));
+    if (link === '/orders' && data?.order_id) return `/orders?order_id=${text(data.order_id)}`;
+    if (link === '/products' && data?.product_id) return `/products?stock=${text(data.product_id)}`;
+    if (link === '/reconciliation' && data?.day) return `/reconciliation?from=${data.day}&to=${data.day}`;
+    return link;
 }

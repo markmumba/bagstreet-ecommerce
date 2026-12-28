@@ -15,6 +15,7 @@ const plainNumber = new Intl.NumberFormat('en-KE');
 const date = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE });
 const shortDate = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', timeZone: TIME_ZONE });
 const dateTime = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
+const time = new Intl.DateTimeFormat('en-KE', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
 // en-CA formats dates as YYYY-MM-DD.
 const isoDay = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TIME_ZONE });
 
@@ -47,6 +48,11 @@ export function formatShortDate(value: string | number | Date): string {
 /** "17 Oct 2026, 13:52" */
 export function formatDateTime(value: string | number | Date): string {
   return dateTime.format(toDate(value));
+}
+
+/** "13:52" */
+export function formatTime(value: string | number | Date): string {
+  return time.format(toDate(value));
 }
 
 /** The Nairobi calendar day as YYYY-MM-DD (for date inputs, filenames and exports): never the UTC day. */

@@ -21,7 +21,7 @@ import { AfterCommit } from '../../lib/after-commit';
 import { enqueueEmail } from '../../services/email-outbox';
 import type { EmailJob } from '../../services/email-jobs';
 import { notificationsQueries } from '../notifications/notifications.queries';
-import { pushMessageFor, type PushPolicy } from '../push/push-message';
+import { alertPath, pushMessageFor, type PushPolicy } from '../push/push-message';
 import { settingsQueries } from '../settings/settings.queries';
 import { UsersQueries } from '../users/user.queries';
 
@@ -96,7 +96,7 @@ export async function alertStaff(alert: StaffAlert, context: { tx?: Executor; af
                 eyebrow: policy.eyebrow,
                 heading: alert.title,
                 message: alert.body,
-                linkPath: alert.link,
+                linkPath: alertPath(alert),
             };
             const dedupeKey = alert.dedupeKey ? `${alert.dedupeKey}:${member.id}` : undefined;
             if (await enqueueEmail(job, { tx: context.tx, dedupeKey })) after.wakeOutbox();

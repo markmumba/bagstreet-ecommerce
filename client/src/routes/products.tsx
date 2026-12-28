@@ -30,8 +30,10 @@ import { toast } from '@/lib/toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
+import { productsService } from '@/services/products.service';
 import { useListParams } from '@/hooks/useListParams';
 
+/** `stock` opens that product's sizes and stock (from an alert). */
 export const Route = createFileRoute('/products')({
   component: ProductsPage,
 });
@@ -93,7 +95,7 @@ function ProductsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
 
   // Search, view, category, sort and page live in the URL.
-  const list = useListParams({ view: '', category: '', sort: 'name_asc' });
+  const list = useListParams({ view: '', category: '', sort: 'name_asc', stock: '' });
   const { page, setPage, searchText: search, setSearchText: setSearch, query: debouncedSearch } = list;
   const view = asView(list.params.view);
   const sort = asSort(list.params.sort);
@@ -115,6 +117,20 @@ function ProductsPage() {
   const total = res?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
   const isFiltered = Boolean(debouncedSearch || view || categoryId);
+
+  const stockProductId = String(list.params.stock ?? '');
+  useEffect(() => {
+    if (!stockProductId) return;
+    let cancelled = false;
+    productsService.getById(stockProductId)
+      .then((product) => {
+        if (cancelled) return;
+        setVariantsProduct(product);
+        setVariantsSheetOpen(true);
+      })
+      .catch(() => { if (!cancelled) toast.error('Couldn’t open that product. It may have been removed.'); });
+    return () => { cancelled = true; };
+  }, [stockProductId]);
 
   // A selection only means something for the rows on screen.
   useEffect(() => setSelectedIds(new Set()), [page, view, categoryId, debouncedSearch, sort]);
@@ -508,7 +524,10 @@ function ProductsPage() {
 
       <VariantsSheet
         open={variantsSheetOpen}
-        onOpenChange={setVariantsSheetOpen}
+        onOpenChange={(open) => {
+          setVariantsSheetOpen(open);
+          if (!open && stockProductId) list.update({ stock: '' });
+        }}
         product={variantsProduct}
       />
 

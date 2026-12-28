@@ -10,33 +10,37 @@ export interface NotificationRow {
     data: Record<string, unknown> | null;
     is_read: boolean;
     created_at: string;
+    /** The product a stock alert is about. */
+    product_id?: number | null;
 }
 
 export const notificationsQueries = {
-    findByRecipient: async (userId: number, page: number, limit: number): Promise<NotificationRow[]> => {
-        const offset = (page - 1) * limit;
+    /** Newest first. `before` continues after the last one shown, so new arrivals don't shift the pages. */
+    findByRecipient: async (
+        userId: number,
+        { limit, offset = 0, before = null, unreadOnly = false }: { limit: number; offset?: number; before?: number | null; unreadOnly?: boolean },
+    ): Promise<NotificationRow[]> => {
+        // Stock alerts only name the size and colour: add the product, so they can open it.
         return await sql<NotificationRow[]>`
-            SELECT * FROM in_app_notifications
-            WHERE recipient_id = ${userId}
-            ORDER BY created_at DESC
+            SELECT n.*, (SELECT v.product_id FROM product_variants v WHERE v.id::text = n.data->>'variant_id') AS product_id
+            FROM in_app_notifications n
+            WHERE n.recipient_id = ${userId}
+              AND (${before}::int IS NULL OR n.id < ${before}::int)
+              AND (${unreadOnly} = false OR n.is_read = false)
+            ORDER BY n.id DESC
             LIMIT ${limit} OFFSET ${offset}
         `;
     },
 
-    countByRecipient: async (userId: number): Promise<number> => {
+    countByRecipient: async (userId: number, unreadOnly = false): Promise<number> => {
         const [result] = await sql<[{ count: string }]>`
-            SELECT COUNT(*) as count FROM in_app_notifications WHERE recipient_id = ${userId}
+            SELECT COUNT(*) as count FROM in_app_notifications
+            WHERE recipient_id = ${userId} AND (${unreadOnly} = false OR is_read = false)
         `;
         return parseInt(result.count, 10);
     },
 
-    countUnread: async (userId: number): Promise<number> => {
-        const [result] = await sql<[{ count: string }]>`
-            SELECT COUNT(*) as count FROM in_app_notifications
-            WHERE recipient_id = ${userId} AND is_read = false
-        `;
-        return parseInt(result.count, 10);
-    },
+    countUnread: (userId: number): Promise<number> => notificationsQueries.countByRecipient(userId, true),
 
     markAsRead: async (id: number, userId: number): Promise<boolean> => {
         const [row] = await sql<{ id: number }[]>`
@@ -49,7 +53,7 @@ export const notificationsQueries = {
 
     markAllRead: async (userId: number): Promise<void> => {
         await sql`
-            UPDATE in_app_notifications SET is_read = true WHERE recipient_id = ${userId}
+            UPDATE in_app_notifications SET is_read = true WHERE recipient_id = ${userId} AND is_read = false
         `;
     },
 

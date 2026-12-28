@@ -8,6 +8,7 @@
  * one (a lost webhook after the order expired, an attempt marked failed that later succeeded).
  * This sweep catches those.
  */
+import { kes } from '../../lib/money';
 import { roundMoney } from '@server/lib/pricing';
 import { PAYMENT_ATTEMPT_STATUS } from './attempt-status';
 
@@ -65,8 +66,6 @@ export interface ProviderIssue {
     message: string;
 }
 
-const kes = (n: number) => `KES ${n.toFixed(2)}`;
-
 const SETTLED_UNPAID = new Set(['failed', 'abandoned', 'reversed']);
 
 /**
@@ -110,7 +109,7 @@ export function reconcileWithPaystack(provider: ProviderTransaction[], ours: Our
                 issues.push({
                     kind: 'amount_mismatch', reference: p.reference, orderId: attempt.orderId, orderNumber: attempt.orderNumber,
                     paystackAmount: roundMoney(p.amount), ourAmount: roundMoney(attempt.captured),
-                    message: `Paystack shows ${p.currency} ${p.amount.toFixed(2)}, our ledger recorded ${attempt.currency} ${attempt.captured.toFixed(2)}.`,
+                    message: `Paystack shows ${kes(p.amount, p.currency)}, your records say ${kes(attempt.captured, attempt.currency)}.`,
                 });
             }
             continue;

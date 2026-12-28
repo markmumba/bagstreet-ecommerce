@@ -7,10 +7,10 @@ import { createOrderReceivedToken } from '../../../lib/order-received-token';
 import { normalizeShippingAddress } from '../../../lib/shipping-address';
 import { UsersQueries } from '../../users/user.queries';
 import type { EmailJob } from '../../../services/email-jobs';
+import { kes } from '../../../lib/money';
 import type { OrderEvent, StaffAlertKind } from './transitions';
 import type { StaffMember } from '../../staff-alerts/staff-alerts';
 
-const money = (n: number) => `KES ${n.toFixed(2)}`;
 const orderLabel = (order: any) => order.order_number ?? `#${order.id}`;
 
 function shippingAddressOf(order: any) {
@@ -105,7 +105,7 @@ export function staffAlert(
     kind: StaffAlertKind,
     order: any,
     event: OrderEvent,
-    money_: { captured: number },
+    paid: { captured: number },
 ): { type: string; title: string; body: string } {
     const ref = orderLabel(order);
     const total = parseFloat(order.total_amount);
@@ -116,7 +116,7 @@ export function staffAlert(
         case 'payment_held': {
             const what = received && received.currency.toUpperCase() !== env.CURRENCY.toUpperCase()
                 ? `${received.currency} ${received.amount.toFixed(2)} (expected ${env.CURRENCY})`
-                : `${money(received?.amount ?? 0)} of ${money(total)}`;
+                : `${kes(received?.amount ?? 0)} of ${kes(total)}`;
             return {
                 type: 'PAYMENT_MISMATCH',
                 title: `Payment needs review: ${ref}`,
@@ -124,18 +124,18 @@ export function staffAlert(
             };
         }
         case 'overpaid': {
-            const difference = money_.captured - total;
+            const difference = paid.captured - total;
             return {
                 type: 'PAYMENT_MISMATCH',
                 title: `Overpaid: ${ref}`,
-                body: `Customer paid ${money(money_.captured)} for a ${money(total)} order. Refund the ${money(difference)} difference and record it on the order.`,
+                body: `Customer paid ${kes(paid.captured)} for a ${kes(total)} order. Refund the ${kes(difference)} difference and record it on the order.`,
             };
         }
         case 'refund_needed':
             return {
                 type: 'REFUND_REQUIRED',
                 title: `Refund needed: ${ref}`,
-                body: `Paid ${money(received?.amount ?? total)} after the order was cancelled${received && received.amount < total - 0.5 ? ', and it was not the full amount' : ', and the items are no longer in stock'}. Contact ${customer} to refund or offer an alternative.`,
+                body: `Paid ${kes(received?.amount ?? total)} after the order was cancelled${received && received.amount < total - 0.5 ? ', and it was not the full amount' : ', and the items are no longer in stock'}. Contact ${customer} to refund or offer an alternative.`,
             };
         case 'payment_reversed':
             return {
@@ -147,7 +147,7 @@ export function staffAlert(
             return {
                 type: 'PAYMENT_DUPLICATE',
                 title: `Extra payment on ${ref}`,
-                body: `A further ${money(received?.amount ?? 0)} arrived for an order that was already paid. Check it in the Paystack dashboard and refund it if it was charged twice.`,
+                body: `A further ${kes(received?.amount ?? 0)} arrived for an order that was already paid. Check it in the Paystack dashboard and refund it if it was charged twice.`,
             };
     }
 }
