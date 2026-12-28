@@ -5,6 +5,7 @@ import { useProducts, useProductViewCounts, useDeleteProduct, useToggleFeatured,
 import { useSetProductSale } from '@/hooks/usePromotions';
 import { useCategoryOptions } from '@/hooks/useCategories';
 import { ProductDialog } from '@/components/products/ProductDialog';
+import { ProductPage } from '@/components/products/ProductPage';
 import { ProductsDataTable, type ProductRowActions } from '@/components/products/ProductsDataTable';
 import { VariantsSheet } from '@/components/products/VariantsSheet';
 import { PairingsSheet } from '@/components/products/PairingsSheet';
@@ -67,6 +68,8 @@ function ProductsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [viewedProduct, setViewedProduct] = useState<Product | null>(null);
+  const [viewOpen, setViewOpen] = useState(false);
   const [variantsProduct, setVariantsProduct] = useState<Product | null>(null);
   const [variantsSheetOpen, setVariantsSheetOpen] = useState(false);
   const [pairingsProduct, setPairingsProduct] = useState<Product | null>(null);
@@ -129,6 +132,10 @@ function ProductsPage() {
   };
 
   const actions: ProductRowActions = {
+    view: (product) => {
+      setViewedProduct(product);
+      setViewOpen(true);
+    },
     edit: (product) => {
       setEditingProduct(product);
       setDialogOpen(true);
@@ -252,6 +259,8 @@ function ProductsPage() {
 
   const closeRemoveDialog = () => {
     if (deleteMutation.isPending) return;
+    // Its page has nothing left to show.
+    if (removeResult?.action === 'deleted') setViewOpen(false);
     setRemoveProduct(null);
     setRemoveResult(null);
   };
@@ -463,6 +472,17 @@ function ProductsPage() {
           </div>
         )}
       </div>
+
+      {viewedProduct && (
+        <ProductPage
+          key={viewedProduct.id}
+          open={viewOpen}
+          onOpenChange={setViewOpen}
+          product={products.find((p) => p.id === viewedProduct.id) ?? viewedProduct}
+          categoryName={getCategoryName}
+          actions={actions}
+        />
+      )}
 
       <ProductDialog
         open={dialogOpen}

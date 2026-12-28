@@ -10,12 +10,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { noteColor, stockOf } from '@/lib/product-stock';
 import { PhoneList, PhoneListLoading, PhoneRow, PhoneRowMeta } from '@/components/layout/phone';
 
 type Product = ProductResponse;
 
 /** Everything a row can do. The page owns the dialogs and sheets these open. */
 export interface ProductRowActions {
+  /** Phones: the product's own page. */
+  view: (product: Product) => void;
   edit: (product: Product) => void;
   openStock: (product: Product) => void;
   openPairings: (product: Product) => void;
@@ -99,7 +102,7 @@ export function ProductsDataTable({
                   <SelectBox checked={selectedIds.has(product.id)} onChange={() => toggleOne(product.id)} label={`Select ${product.name}`} />
                 </label>
               )}
-              onOpen={() => (selecting ? toggleOne(product.id) : actions.edit(product))}
+              onOpen={() => (selecting ? toggleOne(product.id) : actions.view(product))}
               menuLabel={product.name}
               menu={!selecting && <MenuItems product={product} actions={actions} />}
             >
@@ -333,27 +336,10 @@ function PriceValue({ product, inline }: { product: Product; inline?: boolean })
   );
 }
 
-/** Total stock, and a note only when something needs restocking. */
-function stockOf(product: Product) {
-  const total = product.total_stock ?? product.stock;
-  const soldOut = product.out_of_stock_variant_count ?? 0;
-  const low = product.low_stock_variant_count ?? 0;
-  const note = total === 0
-    ? { text: 'Sold out', tone: 'danger' }
-    : soldOut > 0
-    ? { text: `${soldOut} size${soldOut === 1 ? '' : 's'} sold out`, tone: 'danger' }
-    : low > 0
-    ? { text: `${low} size${low === 1 ? '' : 's'} low`, tone: 'warning' }
-    : null;
-  return { total, note };
-}
-
-const noteColor = (tone: string) => (tone === 'danger' ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-warning-text)]');
-
-/** Stock on a phone row: the row opens the product, so this is plain text. */
 /** A second price or a restocking note needs the stock on a line of its own. */
 const fitsOneLine = (product: Product) => product.sale_price == null && !stockOf(product).note;
 
+/** Stock on a phone row: the row opens the product, so this is plain text. */
 function PhoneStock({ product }: { product: Product }) {
   const { total, note } = stockOf(product);
   return (
@@ -400,7 +386,7 @@ function RowMenu({ product, actions }: { product: Product; actions: ProductRowAc
   );
 }
 
-function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
+export function MenuItems({ product, actions }: { product: Product; actions: ProductRowActions }) {
   return (
     <>
       <DropdownMenuItem onSelect={() => actions.edit(product)}><Pencil />Edit details</DropdownMenuItem>
