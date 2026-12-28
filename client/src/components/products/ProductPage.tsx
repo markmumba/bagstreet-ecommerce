@@ -68,8 +68,8 @@ function Details({ product: listed, categoryName, actions, scrolled }: Omit<Prod
       <div className="product-page-details">
         <div className="space-y-5 px-4 pb-2 pt-6">
           <div>
-            <DialogTitle className="text-[26px] leading-tight">{product.name}</DialogTitle>
-            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted-foreground">
+            <DialogTitle className="text-[22px] leading-tight">{product.name}</DialogTitle>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[14px] text-muted-foreground">
               <span aria-hidden="true" className={cn('size-2.5 rounded-full', product.is_active ? 'bg-[oklch(0.65_0.17_148)]' : 'bg-muted-foreground/50')} />
               {[
                 product.is_active ? 'In the shop' : 'Hidden from the shop',
@@ -136,7 +136,7 @@ function Photos({ product }: { product: ProductResponse }) {
 function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0 px-4 first:pl-0 last:pr-0">
-      <p className="whitespace-nowrap text-[17px] font-semibold tabular-nums">{children}</p>
+      <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{children}</p>
       <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{label}</p>
     </div>
   );
@@ -147,11 +147,11 @@ function Description({ text }: { text: string }) {
   const long = text.length > 140 || text.split('\n').length > 3;
   return (
     <div>
-      <DialogDescription className={cn('whitespace-pre-line text-[15px] leading-relaxed', text && 'text-foreground', long && !all && 'line-clamp-3')}>
+      <DialogDescription className={cn('whitespace-pre-line text-[14px] leading-relaxed', text && 'text-foreground', long && !all && 'line-clamp-3')}>
         {text || 'No description yet.'}
       </DialogDescription>
       {long && (
-        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="-mb-2 min-h-11 text-[15px] font-medium underline underline-offset-4">
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="-mb-2 min-h-11 text-[14px] font-medium underline underline-offset-4">
           {all ? 'Show less' : 'Show more'}
         </button>
       )}
@@ -168,7 +168,7 @@ function Row({ icon: Icon, title, value, needsInternet, onOpen }: { icon: React.
       <button type="button" disabled={needsInternet && offline} onClick={onOpen} className={rowClass}>
         <Icon className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
         <span className="flex-1 text-base">{title}</span>
-        {value && <span className="text-[15px] tabular-nums text-muted-foreground">{value}</span>}
+        {value && <span className="text-[14px] tabular-nums text-muted-foreground">{value}</span>}
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
       </button>
     </li>

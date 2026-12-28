@@ -45,6 +45,7 @@ export interface DashboardOverview {
     /** The 7 days before those. */
     paid_revenue_prev_7d: number;
     paid_revenue_30d: number;
+    paid_revenue_prev_30d: number;
     paid_orders_today: number;
     orders_to_fulfill: number;
     /** Without the ones already out for delivery. */

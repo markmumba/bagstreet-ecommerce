@@ -1,4 +1,5 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, ShoppingBag } from 'lucide-react';
+import { useState } from 'react';
 import type { RecommendationRail } from 'shared';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
@@ -6,61 +7,72 @@ import type { DashboardOverview, DashboardTopProduct, LaunchMetrics } from '@/ho
 import { useRecommendationStats } from '@/hooks/useRecommendations';
 import { formatMoney, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Bar, ReportSection } from './ReportSection';
 
-/** The PRD's 90-day success metrics that the data can measure, each against its target. */
+const plural = (value: number, word: string) => `${formatNumber(value)} ${word}${value === 1 ? '' : 's'}`;
+
+/** The goals for the first 90 days that the data can measure (docs/roadmap.md), each against its target. */
 export function LaunchMetricsCard({ metrics }: { metrics: LaunchMetrics }) {
   const { payment_success: pay, checkout_completion: checkout, dispatch_minutes: dispatch } = metrics;
-  const percent = (rate: number | null) => (rate == null ? '—' : `${Math.round(rate * 100)}%`);
-  const tiles = [
+  const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+  const goals = [
     {
-      label: 'Payment success',
-      value: percent(pay.rate),
-      met: pay.rate == null ? null : pay.rate >= pay.target,
-      target: `Target ${Math.round(pay.target * 100)}%`,
-      detail: `${formatNumber(pay.paid)} of ${formatNumber(pay.placed)} online orders paid · last ${pay.window_days} days`,
+      label: 'Online orders that got paid',
+      value: pay.rate == null ? null : percent(pay.rate),
+      met: pay.rate != null && pay.rate >= pay.target,
+      share: pay.rate ?? 0,
+      mark: pay.target,
+      target: `Goal: ${percent(pay.target)} or more`,
+      detail: pay.rate == null ? 'No online orders in the last 30 days.' : `${formatNumber(pay.paid)} of ${plural(pay.placed, 'order')}, last ${pay.window_days} days`,
     },
     {
-      label: 'Checkout completion',
-      value: percent(checkout.rate),
-      met: checkout.rate == null ? null : checkout.rate >= checkout.target,
-      target: `Target ${Math.round(checkout.target * 100)}%`,
-      detail: `${formatNumber(checkout.placed)} orders from ${formatNumber(checkout.started)} bags saved at checkout · last ${checkout.window_days} days`,
+      label: 'Checkouts that became orders',
+      value: checkout.rate == null ? null : percent(checkout.rate),
+      met: checkout.rate != null && checkout.rate >= checkout.target,
+      share: checkout.rate ?? 0,
+      mark: checkout.target,
+      target: `Goal: ${percent(checkout.target)} or more`,
+      detail: checkout.rate == null ? 'No bags saved at checkout in the last 7 days.' : `${plural(checkout.placed, 'order')} from ${plural(checkout.started, 'bag')} saved at checkout, last ${checkout.window_days} days`,
     },
     {
-      label: 'Payment to dispatch',
-      value: dispatch.median == null ? '—' : `${formatNumber(dispatch.median)} min`,
-      met: dispatch.median == null ? null : dispatch.median <= dispatch.target,
-      target: `Target ≤ ${dispatch.target} min (median)`,
-      detail: dispatch.dispatched > 0
-        ? `${formatNumber(dispatch.dispatched)} orders marked "Out for delivery" · last ${dispatch.window_days} days`
-        : 'Press "Out for delivery" on an order when the rider leaves',
+      label: 'From payment to out for delivery',
+      value: dispatch.median == null ? null : `${formatNumber(dispatch.median)} min`,
+      met: dispatch.median != null && dispatch.median <= dispatch.target,
+      // The goal sits halfway, so twice as slow fills the bar.
+      share: (dispatch.median ?? 0) / (dispatch.target * 2),
+      mark: 0.5,
+      target: `Goal: ${dispatch.target} min or less`,
+      detail: dispatch.median == null
+        ? 'Press “Out for delivery” on an order when the rider leaves.'
+        : `Typical time over ${plural(dispatch.dispatched, 'order')}, last ${dispatch.window_days} days`,
     },
   ];
   return (
-    <Card>
-      <CardHeader className="pb-0">
-        <h2 data-slot="card-title" className="leading-none font-semibold text-base">Launch metrics</h2>
-        <p className="text-sm text-muted-foreground">The PRD's success targets for the first 90 days. Platform share of all orders is tracked by hand.</p>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-3 md:grid-cols-3">
-          {tiles.map((tile) => (
-            <div key={tile.label} className="rounded-lg border border-border px-4 py-3">
-              <p className="text-xs text-muted-foreground">{tile.label}</p>
-              <p className={cn(
-                'mt-1 text-2xl font-semibold tabular-nums',
-                tile.met === true && 'text-[var(--color-success-text)]',
-                tile.met === false && 'text-[var(--color-warning-text)]',
-              )}>
-                {tile.value}
+    <ReportSection title="Goals" detail="For the shop’s first 90 days.">
+      <ul className="grid gap-6 md:grid-cols-3 md:gap-8">
+        {goals.map((goal) => {
+          const Icon = goal.met ? CheckCircle2 : CircleAlert;
+          return (
+            <li key={goal.label}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[14px]">{goal.label}</p>
+                <p className="shrink-0 text-xl font-semibold tabular-nums">{goal.value ?? <span className="text-sm font-normal text-muted-foreground">No data yet</span>}</p>
+              </div>
+              <div className="my-2.5"><Bar share={goal.share} target={goal.mark} /></div>
+              <p className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">{goal.target}</span>
+                {goal.value && (
+                  <span className={cn('flex shrink-0 items-center gap-1 font-medium', goal.met ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
+                    <Icon className="size-4" aria-hidden="true" />{goal.met ? 'Reached' : 'Not yet'}
+                  </span>
+                )}
               </p>
-              <p className="mt-1 text-xs font-medium">{tile.target}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{tile.detail}</p>
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+              <p className="mt-0.5 text-sm text-muted-foreground">{goal.detail}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </ReportSection>
   );
 }
 
@@ -77,44 +89,36 @@ export function RecommendationsCard() {
   const stats = useRecommendationStats(30);
   const rails = RAIL_ORDER.map((rail) => {
     const row = stats.data?.rails.find((r) => r.rail === rail);
-    return { rail, impressions: row?.impressions ?? 0, clicks: row?.clicks ?? 0 };
+    const shown = row?.impressions ?? 0;
+    const clicks = row?.clicks ?? 0;
+    return { rail, shown, clicks, rate: shown > 0 ? clicks / shown : 0 };
   });
-  const hasData = rails.some((r) => r.impressions > 0 || r.clicks > 0);
-  const rate = (clicks: number, impressions: number) =>
-    impressions === 0 ? '—' : `${(Math.round((clicks / impressions) * 1000) / 10).toLocaleString('en-KE')}%`;
+  const hasData = rails.some((r) => r.shown > 0 || r.clicks > 0);
+  const best = Math.max(...rails.map((r) => r.rate));
 
   return (
-    <Card>
-      <CardHeader className="pb-0">
-        <h2 data-slot="card-title" className="leading-none font-semibold text-base">
-          Recommendations (last {stats.data?.days ?? 30} days)
-        </h2>
-        <p className="text-sm text-muted-foreground">How often suggested products were shown to customers and clicked.</p>
-      </CardHeader>
-      <CardContent>
-        {stats.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : stats.error ? (
-          <ErrorNotice>{errorMessage(stats.error, 'Recommendation counts could not be loaded. Press Refresh to try again.')}</ErrorNotice>
-        ) : !hasData ? (
-          <EmptyState message="No data yet. Counts start when customers see recommendations." />
-        ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {rails.map((r) => (
-              <div key={r.rail} className="rounded-lg border border-border px-4 py-3">
-                <p className="text-xs text-muted-foreground">{RAIL_LABELS[r.rail]}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{rate(r.clicks, r.impressions)}
-                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">click rate</span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                  {formatNumber(r.impressions)} shown · {formatNumber(r.clicks)} clicked
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <ReportSection title="Suggested products" detail={`How often customers tap them when shown, last ${stats.data?.days ?? 30} days.`}>
+      {stats.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : stats.error && !stats.data ? (
+        <ErrorNotice>{errorMessage(stats.error, 'Suggestion counts could not be loaded. Check your connection, then try again.')}</ErrorNotice>
+      ) : !hasData ? (
+        <p className="text-sm text-muted-foreground">No data yet. Counting starts when customers see suggestions in the shop.</p>
+      ) : (
+        <ul className="grid gap-5 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-4">
+          {rails.map((r) => (
+            <li key={r.rail}>
+              <p className="mb-1.5 flex justify-between gap-3 text-[14px]">
+                <span>{RAIL_LABELS[r.rail]}</span>
+                <span className="font-medium tabular-nums">{r.shown > 0 ? `${(Math.round(r.rate * 1000) / 10).toLocaleString('en-KE')}%` : '—'}</span>
+              </p>
+              <Bar share={best > 0 ? r.rate / best : 0} />
+              <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">{formatNumber(r.shown)} shown, {formatNumber(r.clicks)} tapped</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ReportSection>
   );
 }
 
@@ -126,38 +130,42 @@ export function EmptyState({ message }: { message: string }) {
   );
 }
 
-export function TopProductsCard({ products }: { products: DashboardTopProduct[] }) {
+/** A small product photo, or a bag when there is none to show. */
+export function ProductPhoto({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <Card>
-      <CardHeader className="pb-0">
-        <h2 data-slot="card-title" className="leading-none font-semibold text-base">Top sellers</h2>
-        <p className="text-sm text-muted-foreground">Paid order volume from the last 30 days.</p>
-      </CardHeader>
-      <CardContent>
-        {products.length === 0 ? (
-          <EmptyState message="No paid product sales in the last 30 days." />
-        ) : (
-          <div className="divide-y divide-border">
-            {products.map((product, index) => (
-              <div key={product.product_id} className="flex items-center gap-3 py-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-neutral-bg)] text-xs font-semibold text-[var(--color-neutral-text)] tabular-nums">
-                  {index + 1}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{product.product_name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {formatNumber(product.units_sold)} unit{product.units_sold === 1 ? '' : 's'} sold
-                  </p>
-                </div>
-                <p className="text-right text-sm font-semibold tabular-nums">
-                  {formatMoney(product.revenue, { whole: true })}
+    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
+      {url && !failed
+        ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
+        : <ShoppingBag className="size-5" strokeWidth={1.6} aria-hidden="true" />}
+    </span>
+  );
+}
+
+export function TopProductsCard({ products }: { products: DashboardTopProduct[] }) {
+  const most = Math.max(...products.map((product) => product.units_sold));
+  return (
+    <ReportSection title="Top sellers" detail="By items sold, last 30 days.">
+      {products.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing sold in the last 30 days.</p>
+      ) : (
+        <ol className="space-y-4">
+          {products.map((product) => (
+            <li key={product.product_id} className="flex items-center gap-3.5">
+              <ProductPhoto url={product.image_url} />
+              <div className="min-w-0 flex-1">
+                <p className="flex justify-between gap-3 text-[14px] font-medium">
+                  <span className="truncate">{product.product_name}</span>
+                  <span className="shrink-0 tabular-nums">{formatNumber(product.units_sold)} sold</span>
                 </p>
+                <div className="my-1.5"><Bar share={product.units_sold / most} /></div>
+                <p className="text-sm text-muted-foreground tabular-nums">{formatMoney(product.revenue, { whole: true })}</p>
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </li>
+          ))}
+        </ol>
+      )}
+    </ReportSection>
   );
 }
 

@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PhoneHeader } from '@/components/layout/phone';
 import { OrderStatusChart } from '@/components/dashboard/OrderStatusChart';
-import { CatalogHealthCard, LaunchMetricsCard, RecommendationsCard, TopProductsCard } from '@/components/dashboard/ReportCards';
+import { LaunchMetricsCard, RecommendationsCard, TopProductsCard } from '@/components/dashboard/ReportCards';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
 import { useDashboardOverview } from '@/hooks/useDashboard';
@@ -15,16 +15,15 @@ function ReportsPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Reports" back={{ to: '/dashboard', title: 'Home' }} />
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
-        <h1 className="text-2xl font-semibold max-md:hidden">Reports</h1>
+      <div className="mx-auto flex max-w-3xl flex-col p-4 md:gap-4">
+        <h1 className="text-2xl font-semibold max-md:sr-only">Reports</h1>
         {data ? (
           <>
-            <RevenueChart data={data.revenue_trend} />
+            <RevenueChart overview={data} />
             <TopProductsCard products={data.top_products} />
             <OrderStatusChart data={data.status_counts} />
             <LaunchMetricsCard metrics={data.launch_metrics} />
             <RecommendationsCard />
-            <CatalogHealthCard summary={data.summary} />
           </>
         ) : isLoading ? (
           <div role="status" aria-label="Loading" className="flex flex-col gap-3">

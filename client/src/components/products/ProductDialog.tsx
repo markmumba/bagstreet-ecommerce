@@ -382,7 +382,7 @@ export function ProductDialog({ open, onOpenChange, product, onOpenStock }: Prod
             <button type="button" disabled={isLoading} onClick={() => onOpenStock(product)}
               className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left active:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden">
               <Boxes className="size-5 text-muted-foreground" strokeWidth={1.6} />
-              <span className="flex-1 text-[15px] font-medium">Stock and sizes</span>
+              <span className="flex-1 text-[14px] font-medium">Stock and sizes</span>
               <span className="text-sm tabular-nums text-muted-foreground">{product.total_stock ?? product.stock} in stock</span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
             </button>

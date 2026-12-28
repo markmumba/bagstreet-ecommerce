@@ -38,7 +38,7 @@ export function PhoneHeader({ title, back = { to: '/more', title: 'More' }, chil
             <ArrowLeft className="size-5" />
           </Link>
         )}
-        <h1 className={cn('min-w-0 flex-1 truncate font-semibold', isTab ? 'pl-2 text-xl' : 'text-lg')}>{title}</h1>
+        <h1 className={cn('min-w-0 flex-1 truncate font-semibold', isTab ? 'pl-2 text-[18px]' : 'text-lg')}>{title}</h1>
         {children}
         <NotificationBell />
       </div>
@@ -116,8 +116,8 @@ export function PhoneRow({ image, title, end, children, onOpen, menu, menuLabel,
       {image}
       <span className="block min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="line-clamp-2 min-w-0 text-[17px] font-medium leading-snug">{title}</span>
-          {end && <span className="shrink-0 text-[17px] font-medium tabular-nums">{end}</span>}
+          <span className="line-clamp-2 min-w-0 text-[15px] font-medium leading-snug">{title}</span>
+          {end && <span className="shrink-0 text-[15px] font-medium tabular-nums">{end}</span>}
         </span>
         {children}
       </span>

@@ -115,7 +115,7 @@ function PromotionsPage() {
         <button type="button" onClick={() => setPhoneForm('threshold')}
           className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 text-left active:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden">
           <Truck className="size-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
-          <span className="flex-1 text-[15px] font-medium">Free delivery</span>
+          <span className="flex-1 text-[14px] font-medium">Free delivery</span>
           <span className="text-sm text-muted-foreground">{threshold > 0 ? `From ${formatPrice(threshold)}` : 'Off'}</span>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
         </button>

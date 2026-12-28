@@ -259,7 +259,7 @@ export function WalkInSaleDialog({ open, onOpenChange, onCreated }: WalkInSaleDi
                           {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-[17px] font-medium leading-snug">{item.product_name}</p>
+                          <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.product_name}</p>
                           <p className="truncate text-sm text-muted-foreground">{variantLabel(item)} · {item.stock} in stock</p>
                           <p className="text-sm font-medium tabular-nums">{formatMoney(item.unit_price)}{item.is_on_sale && <span className="font-normal text-[var(--color-warning-text)]"> · sale</span>}</p>
                         </div>

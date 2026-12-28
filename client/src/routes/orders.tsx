@@ -105,7 +105,7 @@ const PHONE_SORTS = [
   { value: 'total-asc', label: 'Lowest total' },
 ];
 
-const statusFilterLabel = (status: string) => STATUS_FILTERS.find((option) => option.value === status)?.label;
+const statusFilterLabel = (status: string) => STATUS_FILTERS.find((option) => option.value === status)?.label ?? STATUS_STYLES[status as OrderStatus]?.label;
 
 function formatOrderRef(order: Pick<OrderResponse, 'id' | 'order_number'>) {
   return order.order_number ?? `#${order.id.slice(-8).toUpperCase().padStart(6, '0')}`;

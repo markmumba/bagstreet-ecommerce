@@ -19,9 +19,10 @@ export interface DashboardOverview {
     summary: {
         paid_revenue_today: number;
         paid_revenue_7d: number;
-        /** The 7 days before those, to compare with. */
+        /** The 7 days before those, up to this time of day so both are as long. */
         paid_revenue_prev_7d: number;
         paid_revenue_30d: number;
+        paid_revenue_prev_30d: number;
         paid_orders_today: number;
         orders_to_fulfill: number;
         /** `orders_to_fulfill` without the ones already out for delivery. */
@@ -125,6 +126,7 @@ export const dashboardQueries = {
             paid_revenue_7d: string;
             paid_revenue_prev_7d: string;
             paid_revenue_30d: string;
+            paid_revenue_prev_30d: string;
             paid_orders_today: string;
             orders_to_fulfill: string;
             orders_to_send: string;
@@ -144,14 +146,14 @@ export const dashboardQueries = {
                     FROM payment_ledger_entries
                     WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
                       AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
-                      AND created_at >= NOW() - INTERVAL '7 days'
+                      AND created_at >= ${shopDay(6).start}::timestamp
                 ) AS paid_revenue_7d,
                 (
                     SELECT COALESCE(SUM(CASE WHEN direction = ${LEDGER_DIRECTION.CREDIT} THEN amount ELSE -amount END), 0)
                     FROM payment_ledger_entries
                     WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
                       AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
-                      AND created_at >= NOW() - INTERVAL '14 days'
+                      AND created_at >= ${shopDay(13).start}::timestamp
                       AND created_at < NOW() - INTERVAL '7 days'
                 ) AS paid_revenue_prev_7d,
                 (
@@ -159,8 +161,16 @@ export const dashboardQueries = {
                     FROM payment_ledger_entries
                     WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
                       AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
-                      AND created_at >= NOW() - INTERVAL '30 days'
+                      AND created_at >= ${shopDay(29).start}::timestamp
                 ) AS paid_revenue_30d,
+                (
+                    SELECT COALESCE(SUM(CASE WHEN direction = ${LEDGER_DIRECTION.CREDIT} THEN amount ELSE -amount END), 0)
+                    FROM payment_ledger_entries
+                    WHERE entry_type IN ${sql(REVENUE_ENTRY_TYPES)}
+                      AND NOT EXISTS (SELECT 1 FROM orders vo WHERE vo.id = order_id AND vo.order_source = ${ORDER_SOURCE.GIFT_VOUCHER})
+                      AND created_at >= ${shopDay(59).start}::timestamp
+                      AND created_at < NOW() - INTERVAL '30 days'
+                ) AS paid_revenue_prev_30d,
                 COUNT(*) FILTER (
                     WHERE payment_status = ${PAYMENT_STATUS.PAID}
                       AND status NOT IN (${ORDER_STATUS.CANCELLED}, ${ORDER_STATUS.REFUNDED})
@@ -357,6 +367,7 @@ export const dashboardQueries = {
                 paid_revenue_7d: toNumber(summary?.paid_revenue_7d),
                 paid_revenue_prev_7d: toNumber(summary?.paid_revenue_prev_7d),
                 paid_revenue_30d: toNumber(summary?.paid_revenue_30d),
+                paid_revenue_prev_30d: toNumber(summary?.paid_revenue_prev_30d),
                 paid_orders_today: toInt(summary?.paid_orders_today),
                 orders_to_fulfill: toInt(summary?.orders_to_fulfill),
                 orders_to_send: toInt(summary?.orders_to_send),
