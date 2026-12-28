@@ -415,6 +415,26 @@
     font-weight: 500;
     line-height: 1;
   }
+  /* Adds a product: a filled circle between the pages. */
+  .phone-tabs > button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    outline: none;
+  }
+  .phone-tabs > button > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .phone-tabs > button:focus-visible > span { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .phone-tabs > button:disabled > span { background: var(--muted); color: var(--color-text-disabled); }
   .phone-tabs > a:active { opacity: 0.6; }
   .phone-tabs > a[aria-current] { color: var(--foreground); font-weight: 600; }
   /* The bar would ride up on top of the keyboard while typing. */

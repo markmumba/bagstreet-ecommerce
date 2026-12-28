@@ -34,7 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ArrowUpDown, Check, ClipboardList, Copy, Download, Eye, Gift, MapPin, MoreHorizontal, PackageCheck, PackageX, Plus, ShoppingBag, Timer, Truck, X } from 'lucide-react';
-import { ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS, USER_ROLE } from 'shared';
+import { ORDER_SOURCE, ORDER_STATUS, ORDERS_TO_SEND, PAYMENT_STATUS, USER_ROLE } from 'shared';
 import type { OrderResponse, OrderStatus, PaymentStatus } from 'shared';
 import { cn } from '@/lib/utils';
 import { formatDate, formatMoney, nairobiDay } from '@/lib/format';
@@ -85,8 +85,11 @@ const STATUS_STYLES: Record<OrderStatus, { label: string; icon: React.ElementTyp
 };
 
 
-const STATUS_FILTERS: { value: '' | OrderStatus; label: string }[] = [
+type StatusFilter = '' | OrderStatus | typeof ORDERS_TO_SEND;
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: '', label: 'All' },
+  { value: ORDERS_TO_SEND, label: 'To send' },
   ...[ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED, ORDER_STATUS.SHIPPED, ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED, ORDER_STATUS.REFUNDED]
     .map((value) => ({ value, label: STATUS_STYLES[value].label })),
 ];
@@ -101,6 +104,8 @@ const PHONE_SORTS = [
   { value: 'total-desc', label: 'Highest total' },
   { value: 'total-asc', label: 'Lowest total' },
 ];
+
+const statusFilterLabel = (status: string) => STATUS_FILTERS.find((option) => option.value === status)?.label;
 
 function formatOrderRef(order: Pick<OrderResponse, 'id' | 'order_number'>) {
   return order.order_number ?? `#${order.id.slice(-8).toUpperCase().padStart(6, '0')}`;
@@ -156,7 +161,7 @@ function emptyOrdersCopy(statusFilter: string, paymentFilter: string) {
     return { title: 'No orders yet', hint: 'Share your store link on Instagram to get started.' };
   }
   const labels = [
-    statusFilter && (STATUS_STYLES[statusFilter as OrderStatus]?.label ?? statusFilter),
+    statusFilter && (statusFilterLabel(statusFilter) ?? statusFilter),
     paymentFilter && (PAYMENT_STATUS_STYLES[paymentFilter as PaymentStatus]?.label ?? paymentFilter),
   ].filter(Boolean).map((label) => `“${label}”`);
   return {
@@ -539,7 +544,7 @@ function OrdersPage() {
   return (
     <DashboardLayout>
       <PhoneHeader title="Orders">
-        {canCreateWalkInSale && <PhoneHeaderButton needsInternet label="New walk-in sale" onClick={() => setWalkInOpen(true)}><Plus /></PhoneHeaderButton>}
+        {canCreateWalkInSale && <Button needsInternet variant="outline" size="sm" onClick={() => setWalkInOpen(true)}><Plus />Shop sale</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -552,7 +557,7 @@ function OrdersPage() {
           <p className="min-w-0 text-[13px] text-muted-foreground">
             {isLoading ? 'Loading orders…' : [
               orderCount,
-              statusFilter && STATUS_STYLES[statusFilter as OrderStatus]?.label,
+              statusFilter && statusFilterLabel(statusFilter),
               paymentFilter && PAYMENT_STATUS_STYLES[paymentFilter as PaymentStatus]?.label,
             ].filter(Boolean).join(' · ')}
           </p>
@@ -562,7 +567,7 @@ function OrdersPage() {
             onClear={() => updateSearch({ status: undefined, payment: undefined, sort: undefined, dir: undefined, page: undefined })}
             resultLabel={isLoading ? undefined : orderCount}
           >
-            <PhoneFilterChoices label="Status" options={STATUS_FILTERS} value={statusFilter as OrderStatus | ''} onChange={setStatusFilter} />
+            <PhoneFilterChoices label="Status" options={STATUS_FILTERS} value={statusFilter as StatusFilter} onChange={setStatusFilter} />
             <PhoneFilterChoices label="Payment" options={PAYMENT_FILTERS} value={paymentFilter as PaymentStatus | ''} onChange={setPaymentFilter} />
             <PhoneFilterChoices label="Sort by" options={PHONE_SORTS} value={`${sortBy}-${sortDir}`}
               onChange={(next) => {
@@ -609,6 +614,7 @@ function OrdersPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value={ORDERS_TO_SEND}>To send</SelectItem>
                   <SelectItem value={ORDER_STATUS.PENDING}>Pending</SelectItem>
                   <SelectItem value={ORDER_STATUS.CONFIRMED}>Confirmed</SelectItem>
                   <SelectItem value={ORDER_STATUS.SHIPPED}>Out for delivery</SelectItem>

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { ArrowLeft, Menu, MoreHorizontal, Search, SlidersHorizontal } from 'lucide-react';
+import { USER_ROLE } from 'shared';
 import { useAuth } from '@/context/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { NotificationBell } from './NotificationBell';
 import { OfflineNotice } from './OfflineNotice';
+import { NewProductTab } from './NewProductTab';
 import { tabsFor } from './navigation';
 
 /*
@@ -18,7 +20,12 @@ import { tabsFor } from './navigation';
  */
 
 /** Stays at the top of a page: its name, its main actions and the bell. Goes above the page's padding. */
-export function PhoneHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PhoneHeader({ title, back = { to: '/more', title: 'More' }, children }: {
+  title: string;
+  /** The tab this page belongs under, when it isn't one itself. */
+  back?: { to: '/more' | '/dashboard'; title: string };
+  children?: ReactNode;
+}) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const isTab = pathname === '/more' || tabsFor(user?.role).some((tab) => tab.href === pathname);
@@ -27,7 +34,7 @@ export function PhoneHeader({ title, children }: { title: string; children?: Rea
     <header className="phone-header">
       <div className="flex h-14 items-center gap-1 px-2">
         {!isTab && (
-          <Link to="/more" aria-label="Back to More" className="nav-link flex size-11 shrink-0 items-center justify-center rounded-full active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <Link to={back.to} aria-label={`Back to ${back.title}`} className="nav-link flex size-11 shrink-0 items-center justify-center rounded-full active:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <ArrowLeft className="size-5" />
           </Link>
         )}
@@ -50,29 +57,33 @@ export function PhoneTabs() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const tabs = tabsFor(user?.role);
-  const onTab = tabs.some((tab) => tab.href === pathname);
+  // Reports open from Home.
+  const current = pathname === '/reports' ? '/dashboard' : pathname;
+  const onTab = tabs.some((tab) => tab.href === current);
   const items = [
-    ...tabs.map((tab) => ({ href: tab.href, title: tab.tabTitle ?? tab.title, icon: tab.icon, active: pathname === tab.href })),
+    ...tabs.map((tab) => ({ href: tab.href, title: tab.tabTitle ?? tab.title, icon: tab.icon, active: current === tab.href })),
     { href: '/more' as const, title: 'More', icon: Menu, active: !onTab },
   ];
   return (
     <nav aria-label="Main" className="phone-tabs">
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          to={item.href}
-          className="nav-link"
-          aria-current={item.active ? 'page' : undefined}
-          // Tapping the open tab goes back to the top of its list.
-          onClick={(event) => {
-            if (pathname !== item.href) return;
-            event.preventDefault();
-            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-          }}
-        >
-          <item.icon className="size-[22px]" strokeWidth={item.active ? 2.2 : 1.6} />
-          {item.title}
-        </Link>
+      {items.map((item, index) => (
+        <Fragment key={item.href}>
+          {index === 2 && user?.role === USER_ROLE.ADMIN && <NewProductTab />}
+          <Link
+            to={item.href}
+            className="nav-link"
+            aria-current={item.active ? 'page' : undefined}
+            // Tapping the open tab goes back to the top of its list.
+            onClick={(event) => {
+              if (pathname !== item.href) return;
+              event.preventDefault();
+              window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            }}
+          >
+            <item.icon className="size-[22px]" strokeWidth={item.active ? 2.2 : 1.6} />
+            {item.title}
+          </Link>
+        </Fragment>
       ))}
     </nav>
   );

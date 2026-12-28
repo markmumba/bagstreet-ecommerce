@@ -14,6 +14,7 @@ import { Route as ShippingRouteImport } from './routes/shipping'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReconciliationRouteImport } from './routes/reconciliation'
 import { Route as PromotionsRouteImport } from './routes/promotions'
 import { Route as ProductsRouteImport } from './routes/products'
@@ -51,6 +52,11 @@ const ReviewsRoute = ReviewsRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReconciliationRoute = ReconciliationRouteImport.update({
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
   '/reconciliation': typeof ReconciliationRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
   '/reconciliation': typeof ReconciliationRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/products': typeof ProductsRoute
   '/promotions': typeof PromotionsRoute
   '/reconciliation': typeof ReconciliationRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/promotions'
     | '/reconciliation'
+    | '/reports'
     | '/reset-password'
     | '/reviews'
     | '/settings'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/promotions'
     | '/reconciliation'
+    | '/reports'
     | '/reset-password'
     | '/reviews'
     | '/settings'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/promotions'
     | '/reconciliation'
+    | '/reports'
     | '/reset-password'
     | '/reviews'
     | '/settings'
@@ -257,6 +269,7 @@ export interface RootRouteChildren {
   ProductsRoute: typeof ProductsRoute
   PromotionsRoute: typeof PromotionsRoute
   ReconciliationRoute: typeof ReconciliationRoute
+  ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewsRoute: typeof ReviewsRoute
   SettingsRoute: typeof SettingsRoute
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reconciliation': {
@@ -409,6 +429,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsRoute: ProductsRoute,
   PromotionsRoute: PromotionsRoute,
   ReconciliationRoute: ReconciliationRoute,
+  ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewsRoute: ReviewsRoute,
   SettingsRoute: SettingsRoute,

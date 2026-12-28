@@ -43,6 +43,8 @@ const LIMIT = 20;
 const VIEWS: { value: '' | ProductListView; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'restock', label: 'Needs restock' },
+  { value: 'out', label: 'Out of stock' },
+  { value: 'low', label: 'Running low' },
   { value: 'sale', label: 'On sale' },
   { value: 'featured', label: 'Featured' },
   { value: 'hidden', label: 'Hidden' },
@@ -315,7 +317,6 @@ function ProductsPage() {
       <PhoneHeader title={selecting ? `${selected.length} selected` : 'Products'}>
         {selecting ? <Button variant="ghost" onClick={stopSelecting}>Done</Button> : (
           <>
-            <PhoneHeaderButton needsInternet label="New product" onClick={handleCreate}><Plus /></PhoneHeaderButton>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><PhoneHeaderButton label="More actions"><MoreHorizontal /></PhoneHeaderButton></DropdownMenuTrigger>
               <DropdownMenuContent>
