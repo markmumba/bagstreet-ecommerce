@@ -5,9 +5,9 @@ import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** One report: a card on wider screens, straight on the white screen on phones. */
-export function ReportSection({ title, detail, action, children }: { title: string; detail?: string; action?: ReactNode; children: ReactNode }) {
+export function ReportSection({ title, detail, action, className, children }: { title: ReactNode; detail?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <Card className="report-section">
+    <Card className={cn('report-section', className)}>
       <CardHeader className={cn('flex flex-row justify-between gap-3', detail ? 'items-start' : 'items-center')}>
         <div className="min-w-0">
           <h2 data-slot="card-title" className="text-base font-semibold leading-snug max-md:text-xl">{title}</h2>
@@ -17,6 +17,21 @@ export function ReportSection({ title, detail, action, children }: { title: stri
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
+  );
+}
+
+/** A few choices side by side, one of them on. */
+export function Choices<T extends string | number>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex w-fit rounded-full bg-muted p-1">
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}
+          className={cn('min-h-8 rounded-full px-3.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-10',
+            value === option.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

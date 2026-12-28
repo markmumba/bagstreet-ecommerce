@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { DashboardOverview } from '@/hooks/useDashboard';
 import { formatCompact, formatMoney, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Change, ReportSection } from './ReportSection';
+import { Change, Choices, ReportSection } from './ReportSection';
 
 const PERIODS = [7, 30] as const;
 
@@ -50,15 +50,8 @@ export function RevenueChart({ overview: { revenue_trend, summary } }: { overvie
 
   return (
     <ReportSection title="Sales" action={
-      <div role="group" aria-label="Period" className="flex rounded-full bg-muted p-1">
-        {PERIODS.map((value) => (
-          <button key={value} type="button" aria-pressed={period === value} onClick={() => { setPeriod(value); setPicked(null); }}
-            className={cn('min-h-8 rounded-full px-3.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-10',
-              period === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
-            {value} days
-          </button>
-        ))}
-      </div>
+      <Choices label="Period" options={PERIODS.map((value) => ({ value, label: `${value} days` }))} value={period}
+        onChange={(value) => { setPeriod(value); setPicked(null); }} />
     }>
       <p className="text-sm text-muted-foreground">{day ? fullDay.format(new Date(day.date)) : `Last ${period} days`}</p>
       <p className="text-3xl font-semibold leading-tight tracking-tight tabular-nums">{formatMoney(day ? day.revenue : total, { whole: true })}</p>

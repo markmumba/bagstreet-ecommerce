@@ -1,39 +1,38 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { cn } from '@/lib/utils';
-import { useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Scale, Upload } from 'lucide-react';
-import type { ReconciliationIssueKind, StatementIssueResponse, StatementReconciliationReport } from 'shared';
+import { useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Upload } from 'lucide-react';
+import type { ReconciliationIssue, ReconciliationIssueKind, ReconciliationReport, StatementIssueResponse, StatementReconciliationReport } from 'shared';
+import { Choices, ReportSection } from '@/components/dashboard/ReportSection';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PhoneHeader } from '@/components/layout/phone';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { useImportStatement, useReconciliationReport } from '@/hooks/useReconciliation';
-import { formatDate, formatMoney, nairobiDay } from '@/lib/format';
 import { ErrorNotice, errorMessage } from '@/components/ui/notice';
 import { useListParams } from '@/hooks/useListParams';
+import { useImportStatement, useReconciliationReport } from '@/hooks/useReconciliation';
+import { formatDate, formatMoney, formatNumber, nairobiDay } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/reconciliation')({
   component: ReconciliationPage,
 });
 
-const kes = (n: number) => formatMoney(n);
-// The Nairobi day, so the range is right just after midnight too.
-const isoDay = (d: Date) => nairobiDay(d);
+const plural = (value: number, word: string) => `${formatNumber(value)} ${word}${value === 1 ? '' : 's'}`;
+const orderName = (order: { order_id: string; order_number: string | null }) => order.order_number ?? `#${order.order_id}`;
 
-const ISSUE_LABELS: Record<ReconciliationIssueKind, { label: string; variant: React.ComponentProps<typeof Badge>['variant'] }> = {
-  refund_owed: { label: 'Refund owed', variant: 'danger' },
-  held_for_review: { label: 'Held for review', variant: 'warning' },
-  completed_payment_without_capture: { label: 'Missing from ledger', variant: 'danger' },
-  paid_without_capture: { label: 'No payment record', variant: 'warning' },
-  amount_mismatch: { label: 'Amount differs', variant: 'warning' },
-  marked_paid_manually: { label: 'Marked paid by hand', variant: 'info' },
-  payment_reversed: { label: 'Payment reversed', variant: 'danger' },
-};
+/** Most pressing first: money owed or lost, then money to check. */
+const ISSUES: { kind: ReconciliationIssueKind; label: string; urgent?: boolean }[] = [
+  { kind: 'refund_owed', label: 'Refund owed', urgent: true },
+  { kind: 'payment_reversed', label: 'Payment taken back', urgent: true },
+  { kind: 'completed_payment_without_capture', label: 'Paid, but missing from your records', urgent: true },
+  { kind: 'held_for_review', label: 'Held for review' },
+  { kind: 'amount_mismatch', label: 'Amount differs' },
+  { kind: 'paid_without_capture', label: 'No payment record' },
+  { kind: 'marked_paid_manually', label: 'Marked paid by hand' },
+];
 
 const STATEMENT_ISSUE_LABELS: Record<StatementIssueResponse['kind'], string> = {
-  not_in_ledger: 'Not in ledger',
+  not_in_ledger: 'Not in your records',
   amount_mismatch: 'Amount differs',
   unknown_reference: 'Unknown reference',
   not_successful: 'Not completed',
@@ -51,263 +50,305 @@ const COLUMN_LABELS: Record<string, string> = {
   status: 'Status',
 };
 
+// The Nairobi day, so the range is right just after midnight too.
+const daysAgo = (days: number) => nairobiDay(new Date(Date.now() - days * 86_400_000));
+
 function ReconciliationPage() {
   // The date range lives in the URL (last 30 days by default).
-  const today = new Date();
-  const list = useListParams({ from: isoDay(new Date(today.getTime() - 29 * 86_400_000)), to: isoDay(today) });
+  const today = daysAgo(0);
+  const list = useListParams({ from: daysAgo(29), to: today });
   const from = String(list.params.from);
   const to = String(list.params.to);
-  const setFrom = (value: string) => list.update({ from: value });
-  const setTo = (value: string) => list.update({ to: value });
-  const { data: report, isLoading, isFetching, isError, error } = useReconciliationReport(from, to);
+  const preset = to === today ? [7, 30].find((days) => from === daysAgo(days - 1)) : undefined;
+  const [choosing, setChoosing] = useState(false);
+  const period = choosing || !preset ? 'dates' : String(preset);
+  const { data: report, isLoading, error } = useReconciliationReport(from, to);
 
   return (
     <DashboardLayout>
       <PhoneHeader title="Reconciliation" />
-      <div className="flex flex-col gap-6 p-4 max-md:gap-4 sm:p-6">
+      <div className="flex flex-col gap-6 p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-md:hidden">
-            <h1 className="flex items-center gap-2 text-2xl font-semibold leading-tight">
-              <Scale className="h-6 w-6 text-muted-foreground" strokeWidth={1.7} />
-              Reconciliation
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Check that orders, Paystack and your payment records agree.
-            </p>
+            <h1 className="text-2xl font-semibold leading-tight">Reconciliation</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Check that orders, Paystack and your payment records agree.</p>
           </div>
-          <div className="flex items-end gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>label]:min-w-0">
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              From
-              <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              To
-              <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-            </label>
-          </div>
-        </div>
-
-        {isError && (
-          <ErrorNotice>
-            {errorMessage(error, 'The report couldn’t be loaded. Check your connection, then change the dates or refresh the page.')}
-          </ErrorNotice>
-        )}
-
-        <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['Received', report?.totals.captured],
-            ['Refunded', report?.totals.refunded],
-            ['Reversed', report?.totals.reversed],
-            ['Paystack fees', report?.totals.fees],
-            ['Net', report?.totals.net],
-            ['Net after fees', report?.totals.net_after_fees],
-          ].map(([label, value]) => (
-            <Card key={label as string}>
-              <CardContent className="p-4">
-                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">{label}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">
-                  {isLoading || value == null ? '—' : kes(value as number)}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg" aria-live="polite">
-              {report && report.issues.length === 0
-                ? <CheckCircle2 className="h-5 w-5 text-[var(--color-success-text)]" strokeWidth={1.7} />
-                : <AlertTriangle className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} />}
-              {isLoading || isFetching ? 'Checking…' : report?.issues.length ? `${report.issues.length} thing${report.issues.length === 1 ? '' : 's'} to look at` : 'Everything adds up'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {report && report.issues.length > 0 && (
-              <div className="divide-y rounded-xl border text-sm">
-                {report.issues.map((issue, i) => (
-                  <div key={`${issue.order_id}-${issue.kind}-${i}`} className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          to="/orders"
-                          search={{ order_id: issue.order_id }}
-                          className="font-mono text-xs underline-offset-2 hover:underline"
-                        >
-                          {issue.order_number ?? `#${issue.order_id}`}
-                        </Link>
-                        <Badge variant={ISSUE_LABELS[issue.kind].variant}>{ISSUE_LABELS[issue.kind].label}</Badge>
-                      </div>
-                      <p className="mt-1 text-muted-foreground">{issue.message}</p>
-                    </div>
-                    {issue.amount != null && <span className="shrink-0 tabular-nums font-medium">{kes(issue.amount)}</span>}
-                  </div>
-                ))}
+          <div className="flex flex-wrap items-end gap-3 max-md:w-full">
+            {period === 'dates' && (
+              <div className="grid grid-cols-2 gap-2 max-md:order-last max-md:w-full">
+                <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+                  From
+                  <Input type="date" value={from} max={to} onChange={(e) => list.update({ from: e.target.value })} />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+                  To
+                  <Input type="date" value={to} min={from} max={today} onChange={(e) => list.update({ to: e.target.value })} />
+                </label>
               </div>
             )}
-            {report && report.issues.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                Every order with payment activity between {formatDate(report.from)} and {formatDate(report.to)} matches its Paystack and ledger records.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+            <Choices label="Period" value={period}
+              options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: 'dates', label: 'Dates' }]}
+              onChange={(value) => {
+                setChoosing(value === 'dates');
+                if (value !== 'dates') list.update({ from: daysAgo(Number(value) - 1), to: today });
+              }} />
+          </div>
+        </div>
 
-        <StatementImport />
+        {/* Phones: money, problems, statement. Wider screens: problems on the left, the rest beside them. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] md:gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:items-start">
+          {report ? (
+            <>
+              <Money report={report} />
+              <Issues report={report} />
+            </>
+          ) : isLoading ? (
+            <div role="status" aria-label="Loading" className="mb-6 flex flex-col gap-3 md:mb-0">
+              <div className="skeleton h-9 w-1/2" />
+              <div className="skeleton h-40 rounded-2xl!" />
+              <div className="skeleton h-40 rounded-2xl!" />
+            </div>
+          ) : (
+            <ErrorNotice className="self-start max-md:mb-6">{errorMessage(error, 'The report couldn’t be loaded. Check your connection, then change the dates or refresh the page.')}</ErrorNotice>
+          )}
+          <StatementImport />
+        </div>
       </div>
     </DashboardLayout>
   );
 }
 
+/** What came in, what went out again, and what is left. */
+function Money({ report: { from, to, totals } }: { report: ReconciliationReport }) {
+  const out: [string, number][] = [['Refunded', totals.refunded], ['Taken back by Paystack', totals.reversed], ['Paystack fees', totals.fees]];
+  return (
+    <ReportSection title="Money kept" detail={from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`} className="lg:col-start-2 lg:row-start-1">
+      <p className="text-3xl font-semibold leading-tight tracking-tight tabular-nums">{formatMoney(totals.net_after_fees)}</p>
+      <dl className="mt-4 text-[14px]">
+        <div className="flex justify-between gap-3 border-t py-2.5">
+          <dt>Received<span className="text-muted-foreground"> from {plural(totals.paid_orders, 'order')}</span></dt>
+          <dd className="shrink-0 font-medium tabular-nums">{formatMoney(totals.captured)}</dd>
+        </div>
+        {out.map(([label, value]) => (
+          <div key={label} className={cn('flex justify-between gap-3 border-t py-2.5', value === 0 && 'text-muted-foreground')}>
+            <dt>{label}</dt>
+            <dd className={cn('shrink-0 tabular-nums', value > 0 && 'font-medium')}>{value > 0 ? `− ${formatMoney(value)}` : 'None'}</dd>
+          </div>
+        ))}
+      </dl>
+      {totals.fees === 0 && totals.captured > 0 && (
+        <p className="text-sm text-muted-foreground">Paystack’s fees are counted once you upload its statement.</p>
+      )}
+    </ReportSection>
+  );
+}
+
+/** Orders whose payment doesn't add up, one group per kind of problem. */
+function Issues({ report }: { report: ReconciliationReport }) {
+  const count = report.issues.length;
+  const groups = ISSUES.map((group) => ({ ...group, issues: report.issues.filter((issue) => issue.kind === group.kind) })).filter((group) => group.issues.length > 0);
+  return (
+    <ReportSection className="lg:col-start-1 lg:row-span-2 lg:row-start-1" title={
+      <span className="flex items-center gap-2" role="status">
+        {count === 0
+          ? <CheckCircle2 className="size-5 shrink-0 text-[var(--color-success-text)]" aria-hidden="true" />
+          : <AlertTriangle className="size-5 shrink-0 text-[var(--color-warning-text)]" aria-hidden="true" />}
+        {count === 0 ? 'Everything adds up' : `${plural(count, 'thing')} to look at`}
+      </span>
+    }>
+      {count === 0
+        ? <p className="text-sm text-muted-foreground">Every order with a payment in this period matches its Paystack payment and your records.</p>
+        : <div className="space-y-6">{groups.map((group) => <IssueGroup key={group.kind} {...group} />)}</div>}
+    </ReportSection>
+  );
+}
+
+const SHOWN = 4;
+
+function IssueGroup({ label, urgent, issues }: { label: string; urgent?: boolean; issues: ReconciliationIssue[] }) {
+  const [all, setAll] = useState(false);
+  // Some problems read the same for every order: say it once.
+  const shared = issues.every((issue) => issue.message === issues[0].message) ? issues[0].message : null;
+  return (
+    <section aria-label={label}>
+      <h3 className="flex items-baseline justify-between gap-3 text-[15px] font-semibold">
+        <span className={urgent ? 'text-[var(--color-danger-text)]' : undefined}>{label}</span>
+        <span className="text-sm font-medium tabular-nums text-muted-foreground">{formatNumber(issues.length)}</span>
+      </h3>
+      {shared && <p className="mt-0.5 text-sm text-muted-foreground">{shared}</p>}
+      <ul className="mt-2 divide-y border-t">
+        {(all ? issues : issues.slice(0, SHOWN)).map((issue) => (
+          <OrderRow key={issue.order_id} order={issue} amount={issue.amount ?? issue.expected}>{!shared && issue.message}</OrderRow>
+        ))}
+      </ul>
+      {issues.length > SHOWN && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="min-h-11 text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring">
+          {all ? 'Show fewer' : `Show all ${formatNumber(issues.length)}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Opens the order it is about. */
+function OrderRow({ order, amount, children }: { order: { order_id: string; order_number: string | null }; amount: number | null; children?: ReactNode }) {
+  return (
+    <li>
+      <Link to="/orders" search={{ order_id: order.order_id }} className="nav-link flex min-h-12 items-center gap-2 py-2.5 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring">
+        <span className="min-w-0 flex-1">
+          <span className="flex justify-between gap-3 text-[14px] font-medium">
+            <span className="truncate">{orderName(order)}</span>
+            {amount != null && <span className="shrink-0 tabular-nums">{formatMoney(amount)}</span>}
+          </span>
+          {children && <span className="mt-0.5 block break-words text-sm text-muted-foreground">{children}</span>}
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+/** The line that opens a <details className="group">. */
+function Summary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring md:min-h-0 [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+      {children}
+    </summary>
+  );
+}
+
+/** Checks Paystack's own export against the shop's records. Nothing is saved until the fees are recorded. */
 function StatementImport() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<StatementReconciliationReport | null>(null);
-  const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState('');
   const importStatement = useImportStatement();
+  const recording = importStatement.isPending && importStatement.variables?.recordFees;
 
-  const run = async (recordFees: boolean) => {
-    if (!file) return;
-    setMessage('');
+  const run = async (statement: File, recordFees: boolean) => {
+    setFailed('');
     try {
-      const res = await importStatement.mutateAsync({ file, recordFees });
-      setResult(res.data ?? null);
-      setMessage(res.message ?? '');
-    } catch (err: any) {
-      setResult(null);
-      setMessage(errorMessage(err, 'The statement couldn’t be read. Check it’s the transactions CSV export from Paystack and try again.'));
+      setResult((await importStatement.mutateAsync({ file: statement, recordFees })).data ?? null);
+    } catch (err) {
+      // A preview that is already on screen stays, so recording can be tried again.
+      setFailed(errorMessage(err, recordFees
+        ? 'The fees couldn’t be recorded. Check your connection, then try again.'
+        : 'The statement couldn’t be read. Check it’s the transactions CSV export from Paystack and try again.'));
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <FileSpreadsheet className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} />
-          Paystack statement
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          In the Paystack dashboard, open Transactions, pick the dates and choose Export CSV. Keep the
-          Reference, Amount, Fees, Status and Paid At columns. Upload the file here: you'll see a preview
-          first — fees are only recorded when you confirm, and importing the same statement twice is safe.
-        </p>
+    <ReportSection title="Paystack statement" detail="Check Paystack’s own list against your orders, and record its fees." className="lg:col-start-2">
+      <div className="space-y-4">
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          aria-label="Paystack statement file"
+          onChange={(e) => {
+            const chosen = e.target.files?.[0];
+            // So the same file can be chosen again after a fix.
+            e.target.value = '';
+            if (!chosen) return;
+            setFile(chosen);
+            setResult(null);
+            void run(chosen, false);
+          }}
+        />
+        <Button variant="outline" className="max-md:w-full" onClick={() => fileRef.current?.click()} disabled={importStatement.isPending}>
+          <Upload className="size-4" />
+          {importStatement.isPending && !recording ? 'Checking…' : file ? 'Choose another file' : 'Choose CSV file'}
+        </Button>
+        {file && <p className="truncate text-sm text-muted-foreground">{file.name}</p>}
+        <ErrorNotice>{failed}</ErrorNotice>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setResult(null);
-              setMessage('');
-            }}
-          />
-          <Button variant="outline" onClick={() => fileRef.current?.click()}>
-            <Upload className="h-4 w-4" />
-            {file ? 'Choose another file' : 'Choose CSV'}
-          </Button>
-          {file && <span className="min-w-0 max-w-full truncate text-sm text-muted-foreground">{file.name}</span>}
-          <Button onClick={() => run(false)} disabled={!file || importStatement.isPending}>
-            {importStatement.isPending && !importStatement.variables?.recordFees ? 'Checking…' : 'Check statement'}
-          </Button>
-        </div>
-
-        {message && (result ? (
-          <p role="status" className="rounded-xl bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{message}</p>
+        {result ? (
+          <StatementResult result={result} action={!result.recorded && result.fees_found > 0 && file && (
+            <Button className="w-full" onClick={() => run(file, true)} disabled={importStatement.isPending}>
+              {recording ? 'Recording…' : `Record ${plural(result.fees_found, 'fee')}, ${formatMoney(result.fees_total)}`}
+            </Button>
+          )} />
         ) : (
-          <ErrorNotice>{message}</ErrorNotice>
-        ))}
-
-        {result && (
-          <div className="space-y-4">
-            <div className="grid gap-3 max-md:grid-cols-2 max-md:gap-2 sm:grid-cols-4">
-              {[
-                ['Rows', String(result.rows)],
-                ['Matched', String(result.matched)],
-                ['Fees found', `${result.fees_found} · ${kes(result.fees_total)}`],
-                ['Statement dates', result.date_range ? `${formatDate(result.date_range.from)} → ${formatDate(result.date_range.to)}` : 'Unreadable'],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-xl border p-3">
-                  <p className="text-xs text-muted-foreground">{label}</p>
-                  <p className="mt-0.5 text-sm font-medium">{value}</p>
-                </div>
-              ))}
-            </div>
-
-            <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer">Columns used from your file</summary>
-              <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-                {Object.entries(result.columns).map(([key, column]) => (
-                  <li key={key}>{COLUMN_LABELS[key] ?? key}: <span className="font-mono">{column ?? '— not found'}</span></li>
-                ))}
-              </ul>
-            </details>
-
-            {result.issues.length > 0 && (
-              <div>
-                <h3 className="mb-2 text-sm font-semibold">Statement rows to check ({result.issues.length})</h3>
-                <div className="divide-y rounded-xl border text-sm">
-                  {result.issues.map((issue) => (
-                    <div key={`${issue.row}-${issue.kind}`} className="flex flex-wrap items-start justify-between gap-3 px-3 py-2">
-                      <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">
-                          Row {issue.row} · <span className="font-mono">{issue.reference ?? '—'}</span>
-                          {issue.order_id && (
-                            <> · <OrderLink id={issue.order_id}>{issue.order_number ?? `#${issue.order_id}`}</OrderLink></>
-                          )}
-                        </p>
-                        <p><Badge variant="warning" className="mr-2">{STATEMENT_ISSUE_LABELS[issue.kind]}</Badge>{issue.message}</p>
-                      </div>
-                      {issue.statement_amount != null && <span className="tabular-nums">{kes(issue.statement_amount)}</span>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {result.missing_from_statement.length > 0 && (
-              <div>
-                <h3 className="mb-2 text-sm font-semibold">Recorded by Bagstreet but not on the statement ({result.missing_from_statement.length})</h3>
-                <div className="divide-y rounded-xl border text-sm">
-                  {result.missing_from_statement.map((m, i) => (
-                    <div key={`${m.reference}-${i}`} className="flex justify-between gap-3 px-3 py-2">
-                      <span className="min-w-0">
-                        <OrderLink id={m.order_id} className="font-mono text-xs">{m.order_number ?? `#${m.order_id}`}</OrderLink> · {m.reference}
-                      </span>
-                      <span className="tabular-nums">{kes(m.amount)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {!result.recorded && result.fees_found > 0 && (
-              <Button onClick={() => run(true)} disabled={importStatement.isPending}>
-                {importStatement.isPending && importStatement.variables?.recordFees ? 'Recording…' : `Record ${result.fees_found} fee${result.fees_found === 1 ? '' : 's'} (${kes(result.fees_total)})`}
-              </Button>
-            )}
-            {result.recorded && (
-              <p role="status" className="text-sm text-[var(--color-success-text)]">
-                {result.fees_recorded} new fee{result.fees_recorded === 1 ? '' : 's'} recorded
-                {result.fees_recorded < result.fees_found ? ` (${result.fees_found - result.fees_recorded} were already recorded)` : ''}.
-              </p>
-            )}
-          </div>
+          <details className="group text-sm text-muted-foreground">
+            <Summary>How to get the file</Summary>
+            <ol className="list-decimal space-y-1 pl-5 pt-1">
+              <li>In Paystack, open Transactions and pick the dates.</li>
+              <li>Choose Export CSV. Keep the Reference, Amount, Fees, Status and Paid At columns.</li>
+              <li>Choose that file here. You see the result first; fees are only saved when you record them.</li>
+            </ol>
+            <p className="pt-2">Uploading the same statement twice is safe.</p>
+          </details>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </ReportSection>
   );
 }
 
-/** An order number that opens the order in the orders page. */
-function OrderLink({ id, className, children }: { id: string; className?: string; children: React.ReactNode }) {
+function StatementResult({ result, action }: { result: StatementReconciliationReport; action: ReactNode }) {
+  const clean = result.issues.length === 0 && result.missing_from_statement.length === 0;
+  const Icon = clean ? CheckCircle2 : AlertTriangle;
+  const already = result.fees_found - result.fees_recorded;
   return (
-    <Link to="/orders" search={{ order_id: id }} className={cn('font-mono underline-offset-2 hover:underline', className)}>
-      {children}
-    </Link>
+    <div className="space-y-5">
+      <div role="status">
+        <p className="flex items-center gap-2 text-[15px] font-semibold">
+          <Icon className={cn('size-5 shrink-0', clean ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')} aria-hidden="true" />
+          {formatNumber(result.matched)} of {plural(result.rows, 'payment')} matched
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {result.date_range ? `${formatDate(result.date_range.from)} to ${formatDate(result.date_range.to)}` : 'The dates couldn’t be read, so payments missing from the statement weren’t checked.'}
+        </p>
+        {result.recorded && (
+          <p className="mt-2 text-sm font-medium text-[var(--color-success-text)]">
+            {plural(result.fees_recorded, 'new fee')} recorded{already > 0 && `, ${formatNumber(already)} already recorded before`}.
+          </p>
+        )}
+      </div>
+      {action}
+
+      {result.issues.length > 0 && (
+        <section>
+          <h3 className="flex justify-between gap-3 text-[15px] font-semibold">On the statement, to check<span className="text-sm font-medium tabular-nums text-muted-foreground">{formatNumber(result.issues.length)}</span></h3>
+          <ul className="mt-2 divide-y border-t">
+            {result.issues.map((issue) => {
+              const text = <>{STATEMENT_ISSUE_LABELS[issue.kind]}. {issue.message}<span className="block">Row {issue.row}{issue.reference && `, ${issue.reference}`}</span></>;
+              return issue.order_id
+                ? <OrderRow key={`${issue.row}-${issue.kind}`} order={{ order_id: issue.order_id, order_number: issue.order_number }} amount={issue.statement_amount}>{text}</OrderRow>
+                : (
+                  <li key={`${issue.row}-${issue.kind}`} className="py-2.5">
+                    <p className="flex justify-between gap-3 text-[14px] font-medium">
+                      <span>No matching order</span>
+                      {issue.statement_amount != null && <span className="shrink-0 tabular-nums">{formatMoney(issue.statement_amount)}</span>}
+                    </p>
+                    <p className="mt-0.5 break-words text-sm text-muted-foreground">{text}</p>
+                  </li>
+                );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {result.missing_from_statement.length > 0 && (
+        <section>
+          <h3 className="flex justify-between gap-3 text-[15px] font-semibold">Missing from the statement<span className="text-sm font-medium tabular-nums text-muted-foreground">{formatNumber(result.missing_from_statement.length)}</span></h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">You have a record of these payments, but Paystack doesn’t list them.</p>
+          <ul className="mt-2 divide-y border-t">
+            {result.missing_from_statement.map((payment, i) => (
+              <OrderRow key={`${payment.reference}-${i}`} order={payment} amount={payment.amount}>{payment.reference}</OrderRow>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <details className="group text-sm text-muted-foreground">
+        <Summary>Columns read from your file</Summary>
+        <ul className="grid gap-1 pt-1">
+          {Object.entries(result.columns).map(([key, column]) => <li key={key}>{COLUMN_LABELS[key] ?? key}: {column ?? 'not found'}</li>)}
+        </ul>
+      </details>
+    </div>
   );
 }

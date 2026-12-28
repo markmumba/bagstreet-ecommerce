@@ -16,7 +16,7 @@ function ReportsPage() {
     <DashboardLayout>
       <PhoneHeader title="Reports" back={{ to: '/dashboard', title: 'Home' }} />
       <div className="mx-auto flex max-w-3xl flex-col p-4 md:gap-4">
-        <h1 className="text-2xl font-semibold max-md:sr-only">Reports</h1>
+        <h1 className="text-2xl font-semibold max-md:hidden">Reports</h1>
         {data ? (
           <>
             <RevenueChart overview={data} />

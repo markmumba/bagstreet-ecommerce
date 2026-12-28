@@ -23,7 +23,7 @@ export interface ReconciliationOrderRow {
     has_completed_provider_payment: boolean;
 }
 
-const kes = (n: number) => `${env.CURRENCY} ${n.toFixed(2)}`;
+const kes = (n: number) => `${env.CURRENCY} ${n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Everything about one order that doesn't add up. Pure, so it's unit-tested. */
 export function classifyOrderForReconciliation(row: ReconciliationOrderRow): ReconciliationIssue[] {
